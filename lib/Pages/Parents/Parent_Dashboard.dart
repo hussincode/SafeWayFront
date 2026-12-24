@@ -1,13 +1,14 @@
 import 'dart:convert';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:safeway/Constant/Constant_Color.dart';
 import 'package:http/http.dart' as http;
 import 'package:safeway/Pages/Parents/Live_Bus_Tracker.dart';
-import 'package:safeway/services/api_config.dart';
 import 'package:safeway/Pages/login_page.dart';
+import 'package:safeway/screens/payment/parent_payment_screen.dart';
+import 'package:safeway/services/api_config.dart';
 
-// ── Parent Info Model ──
 class ParentInfoModel {
   final String fullName;
   final String uniqueID;
@@ -23,18 +24,24 @@ class ParentInfoModel {
     required this.children,
   });
 
-  factory ParentInfoModel.fromJson(Map<String, dynamic> j) => ParentInfoModel(
-    fullName: j['fullName'] ?? '',
-    uniqueID: j['uniqueID'] ?? '',
-    totalChildren: j['totalChildren'] ?? 0,
-    onBoard: j['onBoard'] ?? 0,
-    children: (j['children'] as List)
-        .map((c) => ChildModel.fromJson(c))
-        .toList(),
-  );
+  factory ParentInfoModel.fromJson(Map<String, dynamic> json) {
+    final rawChildren = json['children'] as List? ?? const [];
+    final children = rawChildren
+        .whereType<Map>()
+        .map((item) => ChildModel.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+    return ParentInfoModel(
+      fullName: json['fullName']?.toString() ?? '',
+      uniqueID: json['uniqueID']?.toString() ?? '',
+      totalChildren:
+          int.tryParse('${json['totalChildren'] ?? children.length}') ??
+          children.length,
+      onBoard: int.tryParse('${json['onBoard'] ?? 0}') ?? 0,
+      children: children,
+    );
+  }
 }
 
-// ── Child Model ──
 class ChildModel {
   final String name;
   final String route;
@@ -56,160 +63,147 @@ class ChildModel {
     this.boardingNote,
   });
 
-  factory ChildModel.fromJson(Map<String, dynamic> j) => ChildModel(
-    name: j['name'] ?? '',
-    route: j['route'] ?? '',
-    busNumber: j['busNumber'] ?? '',
-    eta: j['eta'] ?? '',
-    pickupStation: j['pickupStation'] ?? '',
-    subscription: j['subscription'] ?? 'UNPAID',
-    isOnBoard: j['isOnBoard'] ?? false,
-    boardingNote: j['boardingNote'],
+  factory ChildModel.fromJson(Map<String, dynamic> json) => ChildModel(
+    name: json['name']?.toString() ?? '',
+    route: json['route']?.toString() ?? 'Route pending',
+    busNumber: json['busNumber']?.toString() ?? '--',
+    eta: json['eta']?.toString() ?? '--',
+    pickupStation: json['pickupStation']?.toString() ?? '--',
+    subscription: json['subscription']?.toString() ?? 'UNPAID',
+    isOnBoard: json['isOnBoard'] == true,
+    boardingNote: json['boardingNote']?.toString(),
   );
 }
 
 class ParentDashboardScreen extends StatefulWidget {
   const ParentDashboardScreen({super.key});
-
   @override
   State<ParentDashboardScreen> createState() => _ParentDashboardScreenState();
 }
 
-class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
-  final _storage = const FlutterSecureStorage();
+class _ParentDashboardScreenState extends State<ParentDashboardScreen>
+    with SingleTickerProviderStateMixin {
+  static const background = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFF070708), Color(0xFF101012), Color(0xFF18181B)],
+  );
+  static const red = Color(0xFFD32F2F);
+  static const lightRed = Color(0xFFEF4444);
+  static const darkRed = Color(0xFF991B1B);
+  static const burgundy = Color(0xFF65171B);
+  static const primaryText = Color(0xFFF5F5F5);
+  static const secondaryText = Color(0xFFB8B8BC);
+  static const mutedText = Color(0xFF77777D);
+  static const glass = Color(0x14141416);
+  static const glassBorder = Color(0x2AFFFFFF);
 
-  ParentInfoModel? _parentInfo;
-  bool _isLoading = true;
-  int _selectedTab = 0;
+  final storage = const FlutterSecureStorage();
+  ParentInfoModel? parentInfo;
+  bool isLoading = true;
+  String? errorMessage;
+  int selectedTab = 0;
+  late final AnimationController busAnimation;
 
   @override
   void initState() {
     super.initState();
+    busAnimation = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2400),
+    )..repeat(reverse: true);
     _loadParentInfo();
+  }
+
+  @override
+  void dispose() {
+    busAnimation.dispose();
+    super.dispose();
   }
 
   Future<void> _loadParentInfo() async {
     try {
-      final userIdStr = await _storage.read(key: 'userId') ?? '0';
-      final userId = int.tryParse(userIdStr) ?? 0;
-
+      final userId = int.tryParse(await storage.read(key: 'userId') ?? '') ?? 0;
       if (userId == 0) {
-        setState(() => _isLoading = false);
+        if (mounted) {
+          setState(() {
+            isLoading = false;
+            errorMessage = 'Please sign in again.';
+          });
+        }
         return;
       }
-
-      final res = await http.get(
-        Uri.parse('$apiBaseUrl/api/auth/parent-info/$userId'),
-      );
-
+      final response = await http
+          .get(Uri.parse('$apiBaseUrl/api/auth/parent-info/$userId'))
+          .timeout(const Duration(seconds: 8));
       if (!mounted) return;
-
-      if (res.statusCode == 200) {
+      if (response.statusCode == 200) {
         setState(() {
-          _parentInfo = ParentInfoModel.fromJson(jsonDecode(res.body));
-          _isLoading = false;
+          parentInfo = ParentInfoModel.fromJson(jsonDecode(response.body));
+          errorMessage = null;
         });
       } else {
-        setState(() => _isLoading = false);
+        setState(() => errorMessage = 'Unable to load your family details.');
       }
-    } catch (e) {
-      debugPrint('ParentInfo error: $e');
-      if (mounted) setState(() => _isLoading = false);
+    } catch (_) {
+      if (mounted) {
+        setState(() => errorMessage = 'Connection unavailable. Pull to retry.');
+      }
+    } finally {
+      if (mounted) setState(() => isLoading = false);
     }
   }
+
+  Future<void> _logout() async {
+    await storage.deleteAll();
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginPage()),
+      (_) => false,
+    );
+  }
+
+  void _openTracker() => Navigator.push(
+    context,
+    MaterialPageRoute(builder: (_) => const LiveBusTrackingScreen()),
+  );
+
+  void _openPayments() => Navigator.push(
+    context,
+    MaterialPageRoute(builder: (_) => const ParentPaymentScreen()),
+  );
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFF070708),
       body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(gradient: AppGradients.softBackground),
+        decoration: const BoxDecoration(gradient: background),
         child: SafeArea(
-          child: Column(
+          child: Stack(
             children: [
-              Expanded(
-                child: _isLoading
-                    ? const Center(
-                        child: CircularProgressIndicator(
-                          color: AppColors.accentGreen,
-                        ),
-                      )
-                    : SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _buildHeader(),
-                            const SizedBox(height: 18),
-
-                            if (_parentInfo != null &&
-                                _parentInfo!.children.isNotEmpty)
-                              ..._parentInfo!.children.map(
-                                (child) => Padding(
-                                  padding: const EdgeInsets.only(bottom: 16),
-                                  child: _buildChildCard(child),
-                                ),
-                              )
-                            else
-                              _buildEmptyChildrenCard(),
-
-                            _buildViewLiveMapButton(),
-                            const SizedBox(height: 24),
-
-                            _buildSectionLabel('AT A GLANCE'),
-                            const SizedBox(height: 4),
-                            const Text(
-                              'Family pulse',
-                              style: TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            _buildFamilyPulseRow(),
-                            const SizedBox(height: 24),
-
-                            _buildSectionLabel('RECENT ALERTS'),
-                            const SizedBox(height: 4),
-                            const Text(
-                              'Stay in the loop',
-                              style: TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            _buildAlertCard(
-                              icon: Icons.access_time_rounded,
-                              iconBg: const Color(0xFFDCEBFF),
-                              iconColor: const Color(0xFF2979FF),
-                              title: 'Bus BUS-101 arriving in 5 minutes',
-                              subtitle: 'Main Street Station',
-                            ),
-                            const SizedBox(height: 12),
-                            _buildAlertCard(
-                              icon: Icons.check_rounded,
-                              iconBg: AppColors.lightMint,
-                              iconColor: AppColors.accentGreen,
-                              title: 'Liam Smith boarded the bus',
-                              subtitle: 'Park Avenue Station · 16m ago',
-                            ),
-                            const SizedBox(height: 12),
-                            _buildAlertCard(
-                              icon: Icons.error_outline_rounded,
-                              iconBg: const Color(0xFFFFF3D6),
-                              iconColor: const Color(0xFFF59E0B),
-                              title: 'BUS-101 delayed by 10 minutes',
-                              subtitle: 'Due to traffic · 31m ago',
-                            ),
-                          ],
-                        ),
-                      ),
+              const Positioned(
+                top: -130,
+                right: -110,
+                child: _AmbientGlow(color: darkRed, size: 300),
               ),
-              _buildBottomNav(),
+              const Positioned(
+                top: 220,
+                left: -170,
+                child: _AmbientGlow(color: burgundy, size: 280),
+              ),
+              const Positioned(
+                bottom: -170,
+                right: -110,
+                child: _AmbientGlow(color: darkRed, size: 320),
+              ),
+              Positioned.fill(child: _buildContent()),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: _buildBottomNav(),
+              ),
             ],
           ),
         ),
@@ -217,579 +211,1056 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
     );
   }
 
-  // ---------------- HEADER ----------------
+  Widget _buildContent() {
+    if (isLoading) {
+      return const Center(
+        child: CircularProgressIndicator(color: lightRed, strokeWidth: 2),
+      );
+    }
+    return RefreshIndicator(
+      color: lightRed,
+      backgroundColor: const Color(0xFF18181B),
+      onRefresh: _loadParentInfo,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        padding: const EdgeInsets.fromLTRB(22, 28, 22, 112),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildHeader(),
+            const SizedBox(height: 28),
+            _buildHero(),
+            const SizedBox(height: 24),
+            if (errorMessage != null) ...[
+              _buildError(),
+              const SizedBox(height: 14),
+            ],
+            _buildOverview(),
+            const SizedBox(height: 22),
+            _sectionTitle('YOUR FAMILY', 'Every journey, in one calm place.'),
+            const SizedBox(height: 14),
+            if (parentInfo?.children.isNotEmpty == true)
+              ...parentInfo!.children.map(
+                (child) => Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: _buildChildCard(child),
+                ),
+              )
+            else
+              _buildEmptyChildren(),
+            const SizedBox(height: 8),
+            _buildTrackerButton(),
+            const SizedBox(height: 12),
+            _buildPaymentsButton(),
+            const SizedBox(height: 24),
+            _sectionTitle('RECENT ALERTS', 'Stay close to every update.'),
+            const SizedBox(height: 14),
+            _buildAlertPreview(),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _buildHeader() {
-    final name = _parentInfo?.fullName ?? 'Loading...';
-    final initials = _initialsFrom(name);
-
+    final name = parentInfo?.fullName ?? 'Parent';
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
+        Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [red, darkRed]),
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: [BoxShadow(color: red.withOpacity(.3), blurRadius: 18)],
+          ),
+          child: const Icon(
+            Icons.directions_bus_filled_rounded,
+            color: Colors.white,
+            size: 23,
+          ),
+        ),
+        const SizedBox(width: 11),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'GOOD MORNING',
-                style: TextStyle(
-                  fontSize: 11,
-                  letterSpacing: 1.0,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.accentGreen,
-                ),
-              ),
-              const SizedBox(height: 4),
+            children: const [
               Text(
-                'Hi, $name',
-                style: const TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+                'SafeWay',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: primaryText,
                 ),
               ),
-              const SizedBox(height: 4),
-              const Text(
-                "Here is your family route pulse.",
-                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              Text(
+                'SMART SCHOOL BUS',
+                style: TextStyle(
+                  fontSize: 9,
+                  letterSpacing: 1.1,
+                  fontWeight: FontWeight.w700,
+                  color: secondaryText,
+                ),
               ),
             ],
           ),
         ),
-        _roundIconButton(Icons.notifications_none_rounded, onTap: () {}),
-        const SizedBox(width: 10),
+        _iconButton(Icons.notifications_none_rounded, _showNotifications),
+        const SizedBox(width: 9),
         GestureDetector(
-          onTap: () {
-            Navigator.of(context).pushAndRemoveUntil(
-              MaterialPageRoute(builder: (context) => const LoginPage()),
-              (Route<dynamic> route) => false,
-            );
-          },
-          child: _avatarCircle(label: initials, bg: const Color(0xFFF08A5D)),
+          onTap: _showProfile,
+          child: _avatar(_initials(name), darkRed),
         ),
       ],
     );
   }
 
-  String _initialsFrom(String name) {
-    final parts = name.trim().split(RegExp(r'\s+'));
-    if (parts.isEmpty || parts.first.isEmpty) return '?';
-    if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
-    return (parts.first.substring(0, 1) + parts.last.substring(0, 1))
-        .toUpperCase();
-  }
-
-  Widget _roundIconButton(IconData icon, {required VoidCallback onTap}) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 46,
-        height: 46,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
+  Widget _buildHero() => Row(
+    crossAxisAlignment: CrossAxisAlignment.end,
+    children: [
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'WELCOME BACK',
+              style: TextStyle(
+                fontSize: 12,
+                letterSpacing: 1.2,
+                fontWeight: FontWeight.w800,
+                color: lightRed,
+              ),
+            ),
+            const SizedBox(height: 7),
+            const Text(
+              'Move together\nArrive safer.',
+              style: TextStyle(
+                fontSize: 30,
+                height: 1.1,
+                fontWeight: FontWeight.w800,
+                color: primaryText,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Good morning, ${parentInfo?.fullName ?? 'Parent'}.\nYour family route pulse is here.',
+              style: const TextStyle(
+                fontSize: 13,
+                height: 1.35,
+                color: secondaryText,
+              ),
             ),
           ],
         ),
-        child: Icon(icon, color: AppColors.textPrimary, size: 22),
       ),
-    );
-  }
-
-  Widget _avatarCircle({required String label, required Color bg}) {
-    return Container(
-      width: 46,
-      height: 46,
-      decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
-      alignment: Alignment.center,
-      child: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.bold,
-          color: Colors.white,
+      const SizedBox(width: 10),
+      AnimatedBuilder(
+        animation: busAnimation,
+        builder: (_, child) => Transform.translate(
+          offset: Offset(0, -4 * busAnimation.value),
+          child: child,
         ),
+        child: const _BusIllustration(),
       ),
-    );
-  }
+    ],
+  );
 
-  // ---------------- CHILD CARD ----------------
-
-  Widget _buildEmptyChildrenCard() {
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.cardBg,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: const Center(
-        child: Text(
-          'No children linked to your account.',
-          style: TextStyle(color: AppColors.textMuted),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildChildCard(ChildModel child) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.cardBg,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
+  Widget _buildOverview() {
+    final total = parentInfo?.totalChildren ?? 0;
+    final board = parentInfo?.onBoard ?? 0;
+    final paid =
+        parentInfo?.children
+            .where((child) => child.subscription.toUpperCase() == 'PAID')
+            .length ??
+        0;
+    return _glassCard(
+      Row(
+        children: [
+          _stat('$total', 'children'),
+          _divider(),
+          _stat('$board', 'on board', accent: true),
+          _divider(),
+          _stat('$paid/$total', 'paid'),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              _avatarCircle(
-                label: _initialsFrom(child.name),
-                bg: const Color(0xFFF3B6A0),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      child.name,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      child.route,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              _statusBadge(
-                child.isOnBoard ? 'ON BOARD' : 'NOT BOARDED',
-                active: child.isOnBoard,
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              _infoItem(
-                icon: Icons.directions_bus_rounded,
-                title: child.busNumber,
-                subtitle: 'Bus',
-              ),
-              _infoItem(
-                icon: Icons.access_time_rounded,
-                title: child.eta,
-                subtitle: 'Arriving',
-              ),
-              _infoItem(
-                icon: Icons.location_on_outlined,
-                title: child.pickupStation,
-                subtitle: 'Pickup',
-              ),
-              _infoItem(
-                icon: Icons.check_circle_outline_rounded,
-                title: child.subscription,
-                subtitle: 'Subscription',
-              ),
-            ],
-          ),
-          if (child.boardingNote != null) ...[
-            const SizedBox(height: 14),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: AppColors.lightMint.withOpacity(0.6),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
+    );
+  }
+
+  Widget _sectionTitle(String label, String title) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        label,
+        style: const TextStyle(
+          fontSize: 11,
+          letterSpacing: 1.1,
+          fontWeight: FontWeight.w800,
+          color: lightRed,
+        ),
+      ),
+      const SizedBox(height: 5),
+      Text(
+        title,
+        style: const TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w800,
+          color: primaryText,
+        ),
+      ),
+    ],
+  );
+
+  Widget _buildChildCard(ChildModel child) => _glassCard(
+    Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            _avatar(_initials(child.name), red),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(
-                    Icons.check_circle_rounded,
-                    color: AppColors.accentGreen,
-                    size: 18,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      child.boardingNote!,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
-                      ),
+                  Text(
+                    child.name.isEmpty ? 'Student' : child.name,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: primaryText,
                     ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    child.route,
+                    style: const TextStyle(fontSize: 12, color: mutedText),
                   ),
                 ],
               ),
             ),
+            _status(child.isOnBoard ? 'ON BOARD' : 'WAITING', child.isOnBoard),
           ],
-        ],
-      ),
-    );
-  }
-
-  Widget _statusBadge(String label, {required bool active}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: active ? AppColors.badgeBg : const Color(0xFFF3F4F6),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(
-              color: active ? AppColors.badgeDot : AppColors.textMuted,
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              color: active ? AppColors.accentGreen : AppColors.textMuted,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _infoItem({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-  }) {
-    return Expanded(
-      child: Column(
-        children: [
-          Icon(icon, size: 18, color: AppColors.accentGreen),
-          const SizedBox(height: 6),
-          Text(
-            title.isEmpty ? '--' : title,
-            style: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
-            ),
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 2),
-          Text(
-            subtitle,
-            style: const TextStyle(fontSize: 10.5, color: AppColors.textMuted),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ---------------- VIEW LIVE MAP BUTTON ----------------
-
-  Widget _buildViewLiveMapButton() {
-    return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const LiveBusTrackingScreen()),
-        );
-      },
-      child: Container(
-        width: double.infinity,
-        height: 56,
-        decoration: BoxDecoration(
-          color: AppColors.darkNavy,
-          borderRadius: BorderRadius.circular(28),
         ),
-        alignment: Alignment.center,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Text(
-              'View live map',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(
+            color: const Color(0x0FFFFFFF),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: glassBorder),
+          ),
+          child: Row(
+            children: [
+              _metric(Icons.directions_bus_rounded, child.busNumber, 'bus'),
+              _metric(Icons.schedule_rounded, child.eta, 'eta'),
+              _metric(
+                Icons.location_on_outlined,
+                child.pickupStation,
+                'pickup',
               ),
-            ),
-            const SizedBox(width: 8),
-            Icon(Icons.near_me_rounded, size: 16, color: AppColors.accentGreen),
-          ],
+            ],
+          ),
         ),
-      ),
-    );
-  }
-
-  // ---------------- SECTION LABEL ----------------
-
-  Widget _buildSectionLabel(String text) {
-    return Text(
-      text,
-      style: const TextStyle(
-        fontSize: 11,
-        letterSpacing: 1.0,
-        fontWeight: FontWeight.w700,
-        color: AppColors.accentGreen,
-      ),
-    );
-  }
-
-  // ---------------- FAMILY PULSE ----------------
-
-  Widget _buildFamilyPulseRow() {
-    final total = _parentInfo?.totalChildren ?? 0;
-    final onBoard = _parentInfo?.onBoard ?? 0;
-    final paidCount =
-        _parentInfo?.children.where((c) => c.subscription == 'PAID').length ??
-        0;
-    final paidPct = total == 0 ? 0 : ((paidCount / total) * 100).round();
-
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 18),
-      decoration: BoxDecoration(
-        color: AppColors.cardBg,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        children: [
-          _pulseStat(value: '$total', label: 'Child${total == 1 ? '' : 'ren'}'),
-          _pulseDivider(),
-          _pulseStat(
-            value: '$onBoard',
-            label: 'On board',
-            valueColor: AppColors.accentGreen,
+        if (child.boardingNote?.isNotEmpty == true) ...[
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              const Icon(Icons.check_circle_rounded, color: lightRed, size: 16),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  child.boardingNote!,
+                  style: const TextStyle(fontSize: 12, color: secondaryText),
+                ),
+              ),
+            ],
           ),
-          _pulseDivider(),
-          _pulseStat(value: '$paidPct%', label: 'Paid'),
+        ],
+      ],
+    ),
+  );
+
+  Widget _buildEmptyChildren() => _glassCard(
+    const Row(
+      children: [
+        Icon(Icons.family_restroom_rounded, color: mutedText),
+        SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            'No children are linked to your account yet.',
+            style: TextStyle(color: secondaryText),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _buildTrackerButton() => GestureDetector(
+    onTap: _openTracker,
+    child: Container(
+      height: 56,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [darkRed, red]),
+        borderRadius: BorderRadius.circular(17),
+        boxShadow: [
+          BoxShadow(
+            color: red.withOpacity(.3),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
         ],
       ),
-    );
-  }
-
-  Widget _pulseDivider() {
-    return Container(width: 1, height: 34, color: AppColors.divider);
-  }
-
-  Widget _pulseStat({
-    required String value,
-    required String label,
-    Color? valueColor,
-  }) {
-    return Expanded(
-      child: Column(
+      child: const Row(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
+          Icon(Icons.near_me_rounded, color: Colors.white, size: 19),
+          SizedBox(width: 9),
           Text(
-            value,
+            'Open live tracking',
             style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: valueColor ?? AppColors.textPrimary,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
-          ),
+          SizedBox(width: 8),
+          Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 18),
         ],
       ),
-    );
-  }
+    ),
+  );
 
-  // ---------------- ALERTS ----------------
-
-  Widget _buildAlertCard({
-    required IconData icon,
-    required Color iconBg,
-    required Color iconColor,
-    required String title,
-    required String subtitle,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.cardBg,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
+  Widget _buildPaymentsButton() => GestureDetector(
+    onTap: _openPayments,
+    child: _glassCard(
+      Row(
         children: [
           Container(
-            width: 40,
-            height: 40,
+            width: 42,
+            height: 42,
             decoration: BoxDecoration(
-              color: iconBg,
+              color: const Color(0x331F0A0C),
               borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: darkRed.withOpacity(.55)),
             ),
-            alignment: Alignment.center,
-            child: Icon(icon, size: 20, color: iconColor),
+            child: const Icon(
+              Icons.payments_outlined,
+              color: lightRed,
+              size: 20,
+            ),
           ),
           const SizedBox(width: 12),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Payments & Permissions',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: primaryText,
+                  ),
+                ),
+                SizedBox(height: 2),
+                Text(
+                  'Manage subscriptions, history & student access',
+                  style: TextStyle(fontSize: 12, color: mutedText),
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right_rounded, color: mutedText),
+        ],
+      ),
+    ),
+  );
+
+  Widget _buildAlertPreview() {
+    final hasChild = parentInfo?.children.isNotEmpty == true;
+    final bus = hasChild ? parentInfo!.children.first.busNumber : 'Your family';
+    return GestureDetector(
+      onTap: _showNotifications,
+      child: _glassCard(
+        Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: const Color(0x331F0A0C),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.notifications_active_outlined,
+                color: lightRed,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    hasChild
+                        ? '$bus route is ready to track'
+                        : 'Your family updates will appear here',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: primaryText,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Tap to view notifications',
+                    style: TextStyle(fontSize: 12, color: mutedText),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: mutedText),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildError() => _glassCard(
+    Row(
+      children: [
+        const Icon(Icons.wifi_off_rounded, color: lightRed, size: 18),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Text(
+            errorMessage!,
+            style: const TextStyle(fontSize: 12, color: secondaryText),
+          ),
+        ),
+        TextButton(
+          onPressed: _loadParentInfo,
+          child: const Text('Retry', style: TextStyle(color: lightRed)),
+        ),
+      ],
+    ),
+  );
+
+  Widget _buildBottomNav() => Container(
+    margin: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(32),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: .55),
+          blurRadius: 28,
+          offset: const Offset(0, 12),
+        ),
+        BoxShadow(
+          color: red.withValues(alpha: .12),
+          blurRadius: 20,
+          offset: const Offset(0, 4),
+        ),
+      ],
+    ),
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(32),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          decoration: BoxDecoration(
+            color: const Color(0xCC101012),
+            borderRadius: BorderRadius.circular(32),
+            border: Border.all(color: glassBorder),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              _nav(0, Icons.home_outlined, Icons.home_rounded, 'Home'),
+              _nav(1, Icons.near_me_outlined, Icons.near_me_rounded, 'Track'),
+              _nav(
+                2,
+                Icons.notifications_none_rounded,
+                Icons.notifications_rounded,
+                'Alerts',
+              ),
+              _nav(
+                3,
+                Icons.person_outline_rounded,
+                Icons.person_rounded,
+                'Profile',
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _nav(int index, IconData icon, IconData activeIcon, String label) {
+    final active = selectedTab == index;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        setState(() => selectedTab = index);
+        if (index == 1) _openTracker();
+        if (index == 2) _showNotifications();
+        if (index == 3) _showProfile();
+      },
+      child: AnimatedScale(
+        scale: active ? 1.0 : 0.96,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 420),
+          curve: Curves.fastOutSlowIn,
+          padding: EdgeInsets.symmetric(
+            horizontal: active ? 16 : 12,
+            vertical: 10,
+          ),
+          decoration: BoxDecoration(
+            color: active ? null : Colors.white.withValues(alpha: 0.04),
+            gradient: active
+                ? const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [red, darkRed],
+                  )
+                : null,
+            borderRadius: BorderRadius.circular(22),
+            boxShadow: active
+                ? [
+                    BoxShadow(
+                      color: red.withValues(alpha: 0.42),
+                      blurRadius: 16,
+                      offset: const Offset(0, 6),
+                    ),
+                  ]
+                : null,
+          ),
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 380),
+            curve: Curves.fastOutSlowIn,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 300),
+                  switchInCurve: Curves.easeOutBack,
+                  switchOutCurve: Curves.easeInBack,
+                  transitionBuilder: (child, anim) => FadeTransition(
+                    opacity: anim,
+                    child: ScaleTransition(scale: anim, child: child),
+                  ),
+                  child: Icon(
+                    active ? activeIcon : icon,
+                    key: ValueKey(active ? activeIcon : icon),
+                    size: 21,
+                    color: active ? Colors.white : mutedText,
+                  ),
+                ),
+                if (active) ...[
+                  const SizedBox(width: 7),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showNotifications() async {
+    setState(() => selectedTab = 2);
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _NotificationsSheet(storage: storage),
+    );
+  }
+
+  void _showProfile() {
+    setState(() => selectedTab = 3);
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheet) => SafeArea(
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(22, 18, 22, 24),
+          decoration: const BoxDecoration(
+            color: Color(0xFF18181B),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 38,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: mutedText,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+              const SizedBox(height: 22),
+              _avatar(_initials(parentInfo?.fullName ?? 'Parent'), darkRed),
+              const SizedBox(height: 10),
+              Text(
+                parentInfo?.fullName ?? 'Parent account',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: primaryText,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                parentInfo?.uniqueID ?? 'SafeWay parent',
+                style: const TextStyle(fontSize: 12, color: mutedText),
+              ),
+              const SizedBox(height: 20),
+              GestureDetector(
+                onTap: () {
+                  Navigator.pop(sheet);
+                  _logout();
+                },
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0x14FFFFFF),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: glassBorder),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.logout_rounded, color: lightRed, size: 19),
+                      SizedBox(width: 10),
+                      Text(
+                        'Sign out',
+                        style: TextStyle(
+                          color: lightRed,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _glassCard(Widget child) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: glass,
+      borderRadius: BorderRadius.circular(22),
+      border: Border.all(color: glassBorder),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withOpacity(.25),
+          blurRadius: 18,
+          offset: const Offset(0, 8),
+        ),
+      ],
+    ),
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(22),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: child,
+      ),
+    ),
+  );
+  Widget _iconButton(IconData icon, VoidCallback onTap) => GestureDetector(
+    onTap: onTap,
+    child: Container(
+      width: 42,
+      height: 42,
+      decoration: BoxDecoration(
+        color: glass,
+        shape: BoxShape.circle,
+        border: Border.all(color: glassBorder),
+      ),
+      child: Icon(icon, color: primaryText, size: 20),
+    ),
+  );
+  Widget _avatar(String label, Color color) => Container(
+    width: 42,
+    height: 42,
+    decoration: BoxDecoration(
+      color: color,
+      shape: BoxShape.circle,
+      border: Border.all(color: lightRed.withOpacity(.55)),
+    ),
+    alignment: Alignment.center,
+    child: Text(
+      label,
+      style: const TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w800,
+        color: Colors.white,
+      ),
+    ),
+  );
+  Widget _status(String label, bool active) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+    decoration: BoxDecoration(
+      color: active ? const Color(0x331F0A0C) : const Color(0x14FFFFFF),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: active ? darkRed : glassBorder),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 6,
+          height: 6,
+          decoration: BoxDecoration(
+            color: active ? lightRed : mutedText,
+            shape: BoxShape.circle,
+          ),
+        ),
+        const SizedBox(width: 5),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 9,
+            fontWeight: FontWeight.w800,
+            color: active ? lightRed : mutedText,
+          ),
+        ),
+      ],
+    ),
+  );
+  Widget _metric(IconData icon, String value, String label) => Expanded(
+    child: Column(
+      children: [
+        Icon(icon, color: lightRed, size: 17),
+        const SizedBox(height: 5),
+        Text(
+          value.isEmpty ? '--' : value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: primaryText,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(label, style: const TextStyle(fontSize: 10, color: mutedText)),
+      ],
+    ),
+  );
+  Widget _stat(String value, String label, {bool accent = false}) => Expanded(
+    child: Column(
+      children: [
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            color: accent ? lightRed : primaryText,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(label, style: const TextStyle(fontSize: 11, color: mutedText)),
+      ],
+    ),
+  );
+  Widget _divider() => Container(width: 1, height: 32, color: glassBorder);
+  String _initials(String name) {
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return '?';
+    return (parts.length == 1
+            ? parts.first[0]
+            : '${parts.first[0]}${parts.last[0]}')
+        .toUpperCase();
+  }
+}
+
+class _NotificationsSheet extends StatefulWidget {
+  final FlutterSecureStorage storage;
+  const _NotificationsSheet({required this.storage});
+  @override
+  State<_NotificationsSheet> createState() => _NotificationsSheetState();
+}
+
+class _NotificationsSheetState extends State<_NotificationsSheet> {
+  List<Map<String, dynamic>> notifications = [];
+  bool isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNotifications();
+  }
+
+  Future<void> _loadNotifications() async {
+    try {
+      final id = await widget.storage.read(key: 'userId') ?? '0';
+      final response = await http
+          .get(Uri.parse('$apiBaseUrl/api/notifications/user/$id'))
+          .timeout(const Duration(seconds: 8));
+      if (!mounted) return;
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as List? ?? [];
+        setState(() {
+          notifications = data
+              .whereType<Map>()
+              .map((item) => Map<String, dynamic>.from(item))
+              .toList();
+          isLoading = false;
+        });
+      } else {
+        setState(() => isLoading = false);
+      }
+    } catch (_) {
+      if (mounted) setState(() => isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: MediaQuery.sizeOf(context).height * .72,
+      padding: const EdgeInsets.fromLTRB(22, 14, 22, 22),
+      decoration: const BoxDecoration(
+        color: Color(0xFF18181B),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 38,
+            height: 4,
+            decoration: BoxDecoration(
+              color: const Color(0xFF77777D),
+              borderRadius: BorderRadius.circular(4),
+            ),
+          ),
+          const SizedBox(height: 22),
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'NOTIFICATIONS',
+              style: TextStyle(
+                fontSize: 11,
+                letterSpacing: 1.1,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFFEF4444),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              "You're in the loop",
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFFF5F5F5),
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Expanded(
+            child: isLoading
+                ? const Center(
+                    child: CircularProgressIndicator(
+                      color: Color(0xFFEF4444),
+                      strokeWidth: 2,
+                    ),
+                  )
+                : notifications.isEmpty
+                ? const Center(
+                    child: Text(
+                      'No notifications yet.',
+                      style: TextStyle(color: Color(0xFF77777D)),
+                    ),
+                  )
+                : ListView.separated(
+                    itemCount: notifications.length,
+                    separatorBuilder: (_, index) => const SizedBox(height: 10),
+                    itemBuilder: (_, index) =>
+                        _notificationTile(notifications[index]),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _notificationTile(Map<String, dynamic> item) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0x14141416),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0x2AFFFFFF)),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.notifications_none_rounded,
+            color: Color(0xFFEF4444),
+            size: 20,
+          ),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  title,
+                  item['title']?.toString() ?? 'SafeWay update',
                   style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFFF5F5F5),
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 3),
                 Text(
-                  subtitle,
+                  item['subtitle']?.toString() ??
+                      item['message']?.toString() ??
+                      '',
                   style: const TextStyle(
                     fontSize: 12,
-                    color: AppColors.textMuted,
+                    color: Color(0xFFB8B8BC),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  item['time']?.toString() ?? 'Recently',
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: Color(0xFF77777D),
                   ),
                 ),
               ],
             ),
           ),
-          const Icon(
-            Icons.chevron_right_rounded,
-            color: AppColors.textMuted,
-            size: 20,
-          ),
         ],
       ),
     );
   }
+}
 
-  // ---------------- BOTTOM NAV ----------------
-
-  Widget _buildBottomNav() {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(36),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.08),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+class _BusIllustration extends StatelessWidget {
+  const _BusIllustration();
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 92,
+      height: 70,
+      child: Stack(
+        alignment: Alignment.center,
         children: [
-          _navItem(0, Icons.home_outlined, Icons.home_rounded, 'Home'),
-          _navItem(1, Icons.near_me_outlined, Icons.near_me, 'Track'),
-          _navItem(
-            2,
-            Icons.notifications_none_rounded,
-            Icons.notifications_rounded,
-            'Alerts',
+          Container(
+            width: 86,
+            height: 52,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [Color(0x66D32F2F), Colors.transparent],
+              ),
+            ),
           ),
-          _navItem(
-            3,
-            Icons.person_outline_rounded,
-            Icons.person_rounded,
-            'Profile',
+          Positioned(
+            top: 14,
+            child: Container(
+              width: 72,
+              height: 38,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFD32F2F), Color(0xFF991B1B)],
+                ),
+                borderRadius: BorderRadius.circular(11),
+                boxShadow: const [
+                  BoxShadow(color: Color(0x99D32F2F), blurRadius: 14),
+                ],
+              ),
+              child: Stack(
+                children: [
+                  Positioned(
+                    top: 7,
+                    left: 8,
+                    right: 8,
+                    child: Row(
+                      children: [
+                        for (var index = 0; index < 3; index++)
+                          Expanded(
+                            child: Container(
+                              height: 10,
+                              margin: const EdgeInsets.symmetric(horizontal: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0x55FFFFFF),
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  Positioned(bottom: -4, left: 10, child: _wheel()),
+                  Positioned(bottom: -4, right: 10, child: _wheel()),
+                ],
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _navItem(int index, IconData icon, IconData activeIcon, String label) {
-    final bool active = _selectedTab == index;
-    return GestureDetector(
-      onTap: () {
-        setState(() => _selectedTab = index);
+  static Widget _wheel() => Container(
+    width: 13,
+    height: 13,
+    decoration: BoxDecoration(
+      color: const Color(0xFF101012),
+      shape: BoxShape.circle,
+      border: Border.all(color: const Color(0xFF77777D), width: 2),
+    ),
+  );
+}
 
-        if (index == 1) {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const LiveBusTrackingScreen()),
-          );
-        }
-      },
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 550),
-        curve: Curves.fastOutSlowIn,
-        padding: active
-            ? const EdgeInsets.symmetric(horizontal: 16, vertical: 10)
-            : const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: active ? AppColors.lightMint : const Color(0xFFF5F6F8),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: AnimatedSize(
-          duration: const Duration(milliseconds: 500),
-          curve: Curves.fastLinearToSlowEaseIn,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 350),
-                switchInCurve: Curves.easeOutBack,
-                switchOutCurve: Curves.easeInBack,
-                transitionBuilder: (child, anim) => FadeTransition(
-                  opacity: anim,
-                  child: ScaleTransition(scale: anim, child: child),
-                ),
-                child: Icon(
-                  active ? activeIcon : icon,
-                  key: ValueKey(active ? activeIcon : icon),
-                  size: 22,
-                  color: AppColors.accentGreen,
-                ),
-              ),
-              if (active) ...[
-                const SizedBox(width: 8),
-                Text(
-                  label,
-                  maxLines: 1,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.accentGreen,
-                  ),
-                ),
-              ],
-            ],
-          ),
+class _AmbientGlow extends StatelessWidget {
+  final Color color;
+  final double size;
+  const _AmbientGlow({required this.color, required this.size});
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: RadialGradient(
+          colors: [color.withOpacity(.24), color.withOpacity(0)],
         ),
       ),
-    );
-  }
+    ),
+  );
 }

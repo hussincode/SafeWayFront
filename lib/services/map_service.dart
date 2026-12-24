@@ -7,24 +7,29 @@ import 'package:safeway/Constant/Constant_Color.dart';
 enum MapThemeMode { voyager, light, dark }
 
 class MapService {
-  // Free CartoDB High-Definition Retina Tiles (No API key needed)
-  static const String cartoVoyager =
-      'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png';
-  static const String cartoLight =
-      'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png';
-  static const String cartoDark =
-      'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png';
+  // Free high-quality tiles that do NOT require any API key and have no watermark
+  static const String voyager =
+      'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png';
+  static const String osmStandard =
+      'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  static const String esriDark =
+      'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}';
 
-  static const List<String> subdomains = ['a', 'b', 'c', 'd'];
+  // Backwards compatibility aliases
+  static const String cartoVoyager = voyager;
+  static const String cartoLight = osmStandard;
+  static const String cartoDark = esriDark;
+
+  static const List<String> subdomains = ['a', 'b'];
 
   static String getTileUrl(MapThemeMode mode) {
     switch (mode) {
       case MapThemeMode.light:
-        return cartoLight;
+        return osmStandard;
       case MapThemeMode.dark:
-        return cartoDark;
+        return esriDark;
       case MapThemeMode.voyager:
-        return cartoVoyager;
+        return voyager;
     }
   }
 
@@ -199,76 +204,6 @@ class MapService {
             color: Colors.white,
             size: 16,
           ),
-        ),
-      ],
-    );
-  }
-
-  /// Custom "You Are Here" Marker Widget — shows the student's live GPS position
-  static Widget buildMyLocationMarker({
-    String label = 'You',
-  }) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: const Color(0xFF2563EB),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white, width: 1.5),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF2563EB).withOpacity(0.35),
-                blurRadius: 8,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 10,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-        const SizedBox(height: 2),
-        Stack(
-          alignment: Alignment.center,
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: const Color(0xFF2563EB).withOpacity(0.20),
-                shape: BoxShape.circle,
-              ),
-            ),
-            Container(
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                color: const Color(0xFF2563EB),
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 2.5),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Colors.black26,
-                    blurRadius: 6,
-                  )
-                ],
-              ),
-              child: const Icon(
-                Icons.person_pin_circle_rounded,
-                color: Colors.white,
-                size: 14,
-              ),
-            ),
-          ],
         ),
       ],
     );

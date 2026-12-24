@@ -2,16 +2,31 @@ import 'package:flutter/material.dart';
 
 class DelayAlertScreen extends StatefulWidget {
   final String busNumber;
-  const DelayAlertScreen({super.key, this.busNumber = 'BUS-101'});
+
+  const DelayAlertScreen({
+    super.key,
+    this.busNumber = 'BUS-101',
+  });
 
   @override
-  State<DelayAlertScreen> createState() => _DelayAlertScreenState();
+  State<DelayAlertScreen> createState() =>
+      _DelayAlertScreenState();
 }
 
-class _DelayAlertScreenState extends State<DelayAlertScreen> {
+class _DelayAlertScreenState
+    extends State<DelayAlertScreen> {
   int _selectedDelay = 10;
-  final List<int> _delayOptions = [5, 10, 15, 20];
-  final TextEditingController _messageController = TextEditingController();
+
+  final List<int> _delayOptions = [
+    5,
+    10,
+    15,
+    20,
+  ];
+
+  final TextEditingController _messageController =
+      TextEditingController();
+
   bool _isSending = false;
 
   @override
@@ -20,260 +35,557 @@ class _DelayAlertScreenState extends State<DelayAlertScreen> {
     super.dispose();
   }
 
+  // ─────────────────────────────────────────────
+  // SEND ALERT
+  // ─────────────────────────────────────────────
+
   Future<void> _sendAlert() async {
-    setState(() => _isSending = true);
+    setState(() {
+      _isSending = true;
+    });
 
     // TODO: Connect to API
-    // await http.post('$apiBaseUrl/api/notifications/delay', body: {...});
+    // await http.post(
+    //   Uri.parse('$apiBaseUrl/api/notifications/delay'),
+    //   body: {...},
+    // );
 
-    await Future.delayed(const Duration(seconds: 2)); // simulate API call
+    await Future.delayed(
+      const Duration(seconds: 2),
+    );
 
     if (!mounted) return;
-    setState(() => _isSending = false);
 
-    // Show success
+    setState(() {
+      _isSending = false;
+    });
+
+    _showSuccessDialog();
+  }
+
+  // ─────────────────────────────────────────────
+  // SUCCESS DIALOG
+  // ─────────────────────────────────────────────
+
+  void _showSuccessDialog() {
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.check_circle, color: Color(0xFF16A34A), size: 60),
-          const SizedBox(height: 12),
-          const Text('Alert Sent!',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          Text(
-            'Delay alert of $_selectedDelay minutes has been sent to all students and parents.',
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 14, color: Colors.grey),
-          ),
-        ]),
-        actions: [
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () {
-                Navigator.pop(context); // close dialog
-                Navigator.pop(context); // close screen
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF16A34A),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-              child: const Text('Done', style: TextStyle(color: Colors.white)),
+      barrierDismissible: false,
+      builder: (_) {
+        return Dialog(
+          backgroundColor:
+              const Color(0xFF101012),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(
+              color: Colors.white.withOpacity(0.07),
             ),
           ),
-        ],
-      ),
+          child: Padding(
+            padding: const EdgeInsets.all(26),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 70,
+                  height: 70,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFFD32F2F)
+                        .withOpacity(0.12),
+                    border: Border.all(
+                      color: const Color(0xFFD32F2F)
+                          .withOpacity(0.25),
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.check_rounded,
+                    color: Color(0xFFEF4444),
+                    size: 38,
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+
+                const Text(
+                  'Alert Sent!',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 21,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+
+                const SizedBox(height: 10),
+
+                Text(
+                  'Delay alert of $_selectedDelay minutes has been sent to all students and parents.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Color(0xFFB8B8BC),
+                    fontSize: 13,
+                    height: 1.5,
+                  ),
+                ),
+
+                const SizedBox(height: 24),
+
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      Navigator.pop(context);
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor:
+                          const Color(0xFFD32F2F),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius:
+                            BorderRadius.circular(16),
+                      ),
+                    ),
+                    child: const Text(
+                      'Done',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
+
+  // ─────────────────────────────────────────────
+  // BUILD
+  // ─────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F6FA),
-      body: Column(
-        children: [
-          _buildHeader(context),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildBusCard(),
-                  const SizedBox(height: 16),
-                  _buildDelaySelector(),
-                  const SizedBox(height: 16),
-                  _buildCustomMessage(),
-                  const SizedBox(height: 16),
-                  _buildAlertPreview(),
-                  const SizedBox(height: 24),
-                  _buildSendButton(),
-                  const SizedBox(height: 12),
-                  _buildCancelButton(context),
-                  const SizedBox(height: 24),
-                ],
+      backgroundColor: const Color(0xFF070708),
+      body: SafeArea(
+        child: Column(
+          children: [
+            _buildHeader(context),
+
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(
+                  20,
+                  20,
+                  20,
+                  30,
+                ),
+                child: Column(
+                  crossAxisAlignment:
+                      CrossAxisAlignment.start,
+                  children: [
+                    _buildBusCard(),
+
+                    const SizedBox(height: 16),
+
+                    _buildDelaySelector(),
+
+                    const SizedBox(height: 16),
+
+                    _buildCustomMessage(),
+
+                    const SizedBox(height: 16),
+
+                    _buildAlertPreview(),
+
+                    const SizedBox(height: 24),
+
+                    _buildSendButton(),
+
+                    const SizedBox(height: 10),
+
+                    _buildCancelButton(context),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  // ── HEADER ──
+  // ─────────────────────────────────────────────
+  // HEADER
+  // ─────────────────────────────────────────────
+
   Widget _buildHeader(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.only(
-        top: MediaQuery.of(context).padding.top + 12,
-        left: 16, right: 16, bottom: 20,
+      padding: const EdgeInsets.fromLTRB(
+        20,
+        18,
+        20,
+        18,
       ),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFEF4444), Color(0xFFF97316)],
+      decoration: BoxDecoration(
+        color: const Color(0xFF070708),
+        border: Border(
+          bottom: BorderSide(
+            color: Colors.white.withOpacity(0.05),
+          ),
         ),
       ),
       child: Row(
         children: [
-          // Close button
           GestureDetector(
             onTap: () => Navigator.pop(context),
             child: Container(
-              width: 32, height: 32,
+              width: 44,
+              height: 44,
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.2),
-                shape: BoxShape.circle,
+                color: const Color(0xFF101012),
+                borderRadius:
+                    BorderRadius.circular(14),
+                border: Border.all(
+                  color: Colors.white
+                      .withOpacity(0.07),
+                ),
               ),
-              child: const Icon(Icons.close, color: Colors.white, size: 18),
+              child: const Icon(
+                Icons.arrow_back_rounded,
+                color: Colors.white,
+                size: 21,
+              ),
             ),
           ),
+
+          const SizedBox(width: 13),
+
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [
+                  Color(0xFF991B1B),
+                  Color(0xFFD32F2F),
+                ],
+              ),
+              borderRadius:
+                  BorderRadius.circular(14),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFFD32F2F)
+                      .withOpacity(0.20),
+                  blurRadius: 16,
+                ),
+              ],
+            ),
+            child: const Icon(
+              Icons.warning_amber_rounded,
+              color: Colors.white,
+              size: 23,
+            ),
+          ),
+
           const SizedBox(width: 12),
 
-          // Icon + Title
-          Container(
-            width: 44, height: 44,
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(Icons.warning_amber_rounded, color: Colors.white, size: 24),
-          ),
-          const SizedBox(width: 12),
           const Expanded(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment:
+                  CrossAxisAlignment.start,
               children: [
-                Text('Delay Alert',
-                    style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
-                Text('Notify students & parents',
-                    style: TextStyle(color: Colors.white70, fontSize: 13)),
+                Text(
+                  'DRIVER ALERT',
+                  style: TextStyle(
+                    color: Color(0xFFEF4444),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.3,
+                  ),
+                ),
+                SizedBox(height: 3),
+                Text(
+                  'Delay Alert',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ],
             ),
           ),
 
-          // Driver Dashboard badge
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.white38),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: 7,
             ),
-            child: const Text('Driver Dashboard',
-                style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+            decoration: BoxDecoration(
+              color: const Color(0xFFD32F2F)
+                  .withOpacity(0.10),
+              borderRadius:
+                  BorderRadius.circular(11),
+              border: Border.all(
+                color: const Color(0xFFD32F2F)
+                    .withOpacity(0.18),
+              ),
+            ),
+            child: const Row(
+              children: [
+                SizedBox(
+                  width: 7,
+                  height: 7,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Color(0xFFEF4444),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+                SizedBox(width: 6),
+                Text(
+                  'LIVE',
+                  style: TextStyle(
+                    color: Color(0xFFEF4444),
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.7,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  // ── BUS CARD ──
+  // ─────────────────────────────────────────────
+  // BUS CARD
+  // ─────────────────────────────────────────────
+
   Widget _buildBusCard() {
     return Container(
-      padding: const EdgeInsets.all(16),
+      width: double.infinity,
+      padding: const EdgeInsets.all(19),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 8, offset: const Offset(0, 2))],
-        border: const Border(bottom: BorderSide(color: Color(0xFFFBBF24), width: 3)),
+        gradient: LinearGradient(
+          colors: [
+            const Color(0xFF65171B)
+                .withOpacity(0.30),
+            const Color(0xFF101012)
+                .withOpacity(0.98),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: const Color(0xFFD32F2F)
+              .withOpacity(0.17),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFD32F2F)
+                .withOpacity(0.07),
+            blurRadius: 25,
+          ),
+        ],
       ),
       child: Row(
         children: [
           Container(
-            width: 50, height: 50,
+            width: 52,
+            height: 52,
             decoration: BoxDecoration(
-              color: const Color(0xFFFEF3C7),
-              borderRadius: BorderRadius.circular(12),
+              color: const Color(0xFFD32F2F)
+                  .withOpacity(0.12),
+              borderRadius:
+                  BorderRadius.circular(15),
             ),
-            child: const Icon(Icons.directions_bus_rounded, color: Color(0xFFF59E0B), size: 28),
+            child: const Icon(
+              Icons.directions_bus_rounded,
+              color: Color(0xFFEF4444),
+              size: 27,
+            ),
           ),
+
           const SizedBox(width: 14),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('SENDING ALERT FOR',
-                  style: TextStyle(fontSize: 10, color: Color(0xFFF59E0B), fontWeight: FontWeight.w700, letterSpacing: 1)),
-              const SizedBox(height: 4),
-              Text(widget.busNumber,
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF1A1A2E))),
-            ],
+
+          Expanded(
+            child: Column(
+              crossAxisAlignment:
+                  CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'SENDING ALERT FOR',
+                  style: TextStyle(
+                    color: Color(0xFF77777D),
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.1,
+                  ),
+                ),
+
+                const SizedBox(height: 5),
+
+                Text(
+                  widget.busNumber,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 21,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 9,
+              vertical: 6,
+            ),
+            decoration: BoxDecoration(
+              color: const Color(0xFFD32F2F)
+                  .withOpacity(0.10),
+              borderRadius:
+                  BorderRadius.circular(9),
+            ),
+            child: const Text(
+              'BUS',
+              style: TextStyle(
+                color: Color(0xFFEF4444),
+                fontSize: 8,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.8,
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 
-  // ── DELAY SELECTOR ──
+  // ─────────────────────────────────────────────
+  // DELAY SELECTOR
+  // ─────────────────────────────────────────────
+
   Widget _buildDelaySelector() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 8, offset: const Offset(0, 2))],
-      ),
+    return _glassCard(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment:
+            CrossAxisAlignment.start,
         children: [
-          const Row(children: [
-            Icon(Icons.access_time, size: 18, color: Color(0xFF1A1A2E)),
-            SizedBox(width: 8),
-            Text('Select Delay Time',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1A1A2E))),
-          ]),
-          const SizedBox(height: 16),
+          _sectionTitle(
+            Icons.access_time_rounded,
+            'Select Delay Time',
+          ),
+
+          const SizedBox(height: 17),
+
           Row(
             children: _delayOptions.map((minutes) {
-              final isSelected = _selectedDelay == minutes;
+              final isSelected =
+                  _selectedDelay == minutes;
+
               return Expanded(
                 child: GestureDetector(
-                  onTap: () => setState(() => _selectedDelay = minutes),
+                  onTap: () {
+                    setState(() {
+                      _selectedDelay = minutes;
+                    });
+                  },
                   child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    margin:
+                        const EdgeInsets.symmetric(
+                      horizontal: 4,
+                    ),
+                    padding:
+                        const EdgeInsets.symmetric(
+                      vertical: 13,
+                    ),
                     decoration: BoxDecoration(
-                      color: isSelected ? const Color(0xFFEF4444) : const Color(0xFFF3F4F6),
-                      borderRadius: BorderRadius.circular(12),
+                      gradient: isSelected
+                          ? const LinearGradient(
+                              colors: [
+                                Color(0xFF991B1B),
+                                Color(0xFFD32F2F),
+                              ],
+                            )
+                          : null,
+                      color: isSelected
+                          ? null
+                          : Colors.white
+                              .withOpacity(0.035),
+                      borderRadius:
+                          BorderRadius.circular(14),
+                      border: Border.all(
+                        color: isSelected
+                            ? const Color(0xFFEF4444)
+                                .withOpacity(0.35)
+                            : Colors.white
+                                .withOpacity(0.055),
+                      ),
                       boxShadow: isSelected
-                          ? [BoxShadow(color: const Color(0xFFEF4444).withOpacity(0.4), blurRadius: 10, offset: const Offset(0, 4))]
+                          ? [
+                              BoxShadow(
+                                color: const Color(
+                                  0xFFD32F2F,
+                                ).withOpacity(0.20),
+                                blurRadius: 14,
+                              ),
+                            ]
                           : [],
                     ),
-                    child: Stack(
-                      clipBehavior: Clip.none,
+                    child: Column(
                       children: [
-                        Column(children: [
-                          Text(
-                            '$minutes',
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                              color: isSelected ? Colors.white : const Color(0xFF1A1A2E),
-                            ),
+                        Text(
+                          '$minutes',
+                          style: TextStyle(
+                            fontSize: 21,
+                            fontWeight:
+                                FontWeight.w700,
+                            color: isSelected
+                                ? Colors.white
+                                : const Color(
+                                    0xFFE5E5E7,
+                                  ),
                           ),
-                          Text(
-                            'minutes',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: isSelected ? Colors.white70 : Colors.grey,
-                            ),
+                        ),
+
+                        const SizedBox(height: 2),
+
+                        Text(
+                          'minutes',
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            color: isSelected
+                                ? Colors.white70
+                                : const Color(
+                                    0xFF77777D,
+                                  ),
                           ),
-                        ]),
-                        if (isSelected)
-                          Positioned(
-                            top: -8, right: -4,
-                            child: Container(
-                              width: 20, height: 20,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFF16A34A),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(Icons.check, color: Colors.white, size: 13),
-                            ),
+                        ),
+
+                        if (isSelected) ...[
+                          const SizedBox(height: 5),
+                          const Icon(
+                            Icons.check_rounded,
+                            color: Colors.white,
+                            size: 14,
                           ),
+                        ] else
+                          const SizedBox(height: 19),
                       ],
                     ),
                   ),
@@ -286,44 +598,87 @@ class _DelayAlertScreenState extends State<DelayAlertScreen> {
     );
   }
 
-  // ── CUSTOM MESSAGE ──
+  // ─────────────────────────────────────────────
+  // CUSTOM MESSAGE
+  // ─────────────────────────────────────────────
+
   Widget _buildCustomMessage() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 8, offset: const Offset(0, 2))],
-      ),
+    return _glassCard(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment:
+            CrossAxisAlignment.start,
         children: [
-          const Text('Custom Message (Optional)',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1A1A2E))),
-          const SizedBox(height: 12),
+          _sectionTitle(
+            Icons.edit_note_rounded,
+            'Custom Message',
+          ),
+
+          const SizedBox(height: 5),
+
+          const Text(
+            'Optional message for students and parents',
+            style: TextStyle(
+              color: Color(0xFF77777D),
+              fontSize: 11,
+            ),
+          ),
+
+          const SizedBox(height: 13),
+
           TextField(
             controller: _messageController,
             maxLines: 3,
             maxLength: 100,
             onChanged: (_) => setState(() {}),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 13,
+            ),
+            cursorColor:
+                const Color(0xFFEF4444),
             decoration: InputDecoration(
-              hintText: 'e.g., Heavy traffic on Main Street.\nWe will update you shortly',
-              hintStyle: const TextStyle(color: Colors.grey, fontSize: 13),
+              hintText:
+                  'e.g. Heavy traffic on Main Street.\nWe will update you shortly.',
+              hintStyle: const TextStyle(
+                color: Color(0xFF5F5F65),
+                fontSize: 12,
+                height: 1.4,
+              ),
               filled: true,
-              fillColor: const Color(0xFFF9FAFB),
+              fillColor:
+                  Colors.white.withOpacity(0.035),
+              contentPadding:
+                  const EdgeInsets.all(14),
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+                borderRadius:
+                    BorderRadius.circular(15),
+                borderSide: BorderSide(
+                  color: Colors.white
+                      .withOpacity(0.06),
+                ),
               ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+              enabledBorder:
+                  OutlineInputBorder(
+                borderRadius:
+                    BorderRadius.circular(15),
+                borderSide: BorderSide(
+                  color: Colors.white
+                      .withOpacity(0.06),
+                ),
               ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Color(0xFFEF4444)),
+              focusedBorder:
+                  OutlineInputBorder(
+                borderRadius:
+                    BorderRadius.circular(15),
+                borderSide: const BorderSide(
+                  color: Color(0xFFD32F2F),
+                  width: 1.2,
+                ),
               ),
-              counterStyle: const TextStyle(fontSize: 11, color: Colors.grey),
+              counterStyle: const TextStyle(
+                color: Color(0xFF55555A),
+                fontSize: 9,
+              ),
             ),
           ),
         ],
@@ -331,93 +686,296 @@ class _DelayAlertScreenState extends State<DelayAlertScreen> {
     );
   }
 
-  // ── ALERT PREVIEW ──
+  // ─────────────────────────────────────────────
+  // ALERT PREVIEW
+  // ─────────────────────────────────────────────
+
   Widget _buildAlertPreview() {
-    final customMsg = _messageController.text.trim();
+    final customMsg =
+        _messageController.text.trim();
+
     final previewText = customMsg.isNotEmpty
         ? 'Bus ${widget.busNumber} will be delayed by $_selectedDelay minutes. $customMsg'
-        : 'Bus ${widget.busNumber} will be delayed by $_selectedDelay minutes';
+        : 'Bus ${widget.busNumber} will be delayed by $_selectedDelay minutes.';
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF5F5),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFEF4444).withOpacity(0.3)),
+        color: const Color(0xFF991B1B)
+            .withOpacity(0.10),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: const Color(0xFFEF4444)
+              .withOpacity(0.18),
+        ),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment:
+            CrossAxisAlignment.start,
         children: [
-          const Row(children: [
-            Icon(Icons.warning_amber_outlined, color: Color(0xFFEF4444), size: 18),
-            SizedBox(width: 8),
-            Text('Alert Preview',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFFEF4444))),
-          ]),
-          const SizedBox(height: 10),
-          Text(previewText,
-              style: const TextStyle(fontSize: 13, color: Color(0xFF374151))),
-          const Divider(height: 24, color: Color(0xFFFFE4E4)),
-          const Text('This alert will be sent to',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1A1A2E))),
-          const SizedBox(height: 10),
-          _recipientRow('18 Students'),
-          const SizedBox(height: 6),
-          _recipientRow('All Registered Parents'),
-          const SizedBox(height: 6),
-          _recipientRow('School Administration'),
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFD32F2F)
+                      .withOpacity(0.12),
+                  borderRadius:
+                      BorderRadius.circular(11),
+                ),
+                child: const Icon(
+                  Icons.warning_amber_outlined,
+                  color: Color(0xFFEF4444),
+                  size: 19,
+                ),
+              ),
+
+              const SizedBox(width: 10),
+
+              const Text(
+                'Alert Preview',
+                style: TextStyle(
+                  color: Color(0xFFEF4444),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 13),
+
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(
+              color: Colors.black
+                  .withOpacity(0.15),
+              borderRadius:
+                  BorderRadius.circular(13),
+              border: Border.all(
+                color: Colors.white
+                    .withOpacity(0.04),
+              ),
+            ),
+            child: Text(
+              previewText,
+              style: const TextStyle(
+                color: Color(0xFFE5E5E7),
+                fontSize: 12.5,
+                height: 1.5,
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 18),
+
+          const Text(
+            'THIS ALERT WILL BE SENT TO',
+            style: TextStyle(
+              color: Color(0xFF77777D),
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1,
+            ),
+          ),
+
+          const SizedBox(height: 11),
+
+          _recipientRow(
+            Icons.person_outline_rounded,
+            'Students on this bus',
+          ),
+
+          const SizedBox(height: 8),
+
+          _recipientRow(
+            Icons.family_restroom_rounded,
+            'Registered parents',
+          ),
+
+          const SizedBox(height: 8),
+
+          _recipientRow(
+            Icons.school_outlined,
+            'School administration',
+          ),
         ],
       ),
     );
   }
 
-  Widget _recipientRow(String label) {
-    return Row(children: [
-      Container(
-        width: 8, height: 8,
-        decoration: const BoxDecoration(color: Color(0xFFEF4444), shape: BoxShape.circle),
-      ),
-      const SizedBox(width: 8),
-      Text(label, style: const TextStyle(fontSize: 13, color: Color(0xFF374151))),
-    ]);
+  Widget _recipientRow(
+    IconData icon,
+    String label,
+  ) {
+    return Row(
+      children: [
+        Icon(
+          icon,
+          color: const Color(0xFFEF4444),
+          size: 16,
+        ),
+
+        const SizedBox(width: 9),
+
+        Text(
+          label,
+          style: const TextStyle(
+            color: Color(0xFFB8B8BC),
+            fontSize: 11.5,
+          ),
+        ),
+      ],
+    );
   }
 
-  // ── SEND BUTTON ──
+  // ─────────────────────────────────────────────
+  // SEND BUTTON
+  // ─────────────────────────────────────────────
+
   Widget _buildSendButton() {
     return SizedBox(
       width: double.infinity,
-      height: 54,
-      child: ElevatedButton.icon(
-        onPressed: _isSending ? null : _sendAlert,
-        icon: _isSending
-            ? const SizedBox(
-                width: 18, height: 18,
-                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-            : const Icon(Icons.send, color: Colors.white, size: 20),
-        label: Text(
-          _isSending ? 'Sending...' : 'Send Alert',
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
-        ),
+      height: 55,
+      child: ElevatedButton(
+        onPressed:
+            _isSending ? null : _sendAlert,
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF16A34A),
-          disabledBackgroundColor: Colors.grey,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          elevation: 2,
+          backgroundColor:
+              const Color(0xFFD32F2F),
+          disabledBackgroundColor:
+              const Color(0xFF2A2A2D),
+          foregroundColor: Colors.white,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius:
+                BorderRadius.circular(17),
+          ),
+        ),
+        child: _isSending
+            ? const SizedBox(
+                width: 21,
+                height: 21,
+                child:
+                    CircularProgressIndicator(
+                  color: Colors.white,
+                  strokeWidth: 2.2,
+                ),
+              )
+            : const Row(
+                mainAxisAlignment:
+                    MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.send_rounded,
+                    size: 19,
+                  ),
+                  SizedBox(width: 9),
+                  Text(
+                    'Send Delay Alert',
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+
+  // ─────────────────────────────────────────────
+  // CANCEL
+  // ─────────────────────────────────────────────
+
+  Widget _buildCancelButton(
+    BuildContext context,
+  ) {
+    return SizedBox(
+      width: double.infinity,
+      height: 48,
+      child: TextButton(
+        onPressed: () =>
+            Navigator.pop(context),
+        style: TextButton.styleFrom(
+          foregroundColor:
+              const Color(0xFF77777D),
+        ),
+        child: const Text(
+          'Cancel',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );
   }
 
-  // ── CANCEL BUTTON ──
-  Widget _buildCancelButton(BuildContext context) {
-    return SizedBox(
+  // ─────────────────────────────────────────────
+  // SHARED
+  // ─────────────────────────────────────────────
+
+  Widget _glassCard({
+    required Widget child,
+  }) {
+    return Container(
       width: double.infinity,
-      height: 48,
-      child: TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel',
-            style: TextStyle(fontSize: 15, color: Colors.grey, fontWeight: FontWeight.w500)),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: const Color(0xFF101012),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: Colors.white.withOpacity(0.06),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.20),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
+      child: child,
+    );
+  }
+
+  Widget _sectionTitle(
+    IconData icon,
+    String title,
+  ) {
+    return Row(
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: const Color(0xFFD32F2F)
+                .withOpacity(0.10),
+            borderRadius:
+                BorderRadius.circular(11),
+          ),
+          child: Icon(
+            icon,
+            color: const Color(0xFFEF4444),
+            size: 19,
+          ),
+        ),
+
+        const SizedBox(width: 10),
+
+        Text(
+          title,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
     );
   }
 }

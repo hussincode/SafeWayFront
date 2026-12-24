@@ -1,59 +1,303 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:safeway/Constant/Constant_Color.dart';
 import 'package:safeway/services/admin_service.dart';
 
-// ── DATA MODEL ──
+// ─────────────────────────────────────────────────────────────
+//  SafeWay design system — dark glass + red accent
+//  (Identical design tokens and structure to Student_Man.dart)
+// ─────────────────────────────────────────────────────────────
+class _Palette {
+  static const bg = Color(0xFF070708);
+  static const bg2 = Color(0xFF101012);
+  static const surface = Color(0xFF18181B);
+
+  static const red = Color(0xFFD32F2F);
+  static const brightRed = Color(0xFFEF4444);
+  static const darkRed = Color(0xFF991B1B);
+  static const burgundy = Color(0xFF65171B);
+  static const roseRed = Color(0xFFB0343B);
+
+  static const textPrimary = Color(0xFFF5F5F5);
+  static const textSecondary = Color(0xFFB8B8BC);
+  static const textMuted = Color(0xFF77777D);
+
+  static const glassFill = Color(0x14FFFFFF);
+  static const glassFillSoft = Color(0x08FFFFFF);
+  static const glassBorder = Color(0x2AFFFFFF);
+  static const inputFill = Color(0x0FFFFFFF);
+  static const divider = Color(0x1AFFFFFF);
+
+  static const redGradient = LinearGradient(
+    begin: Alignment.centerLeft,
+    end: Alignment.centerRight,
+    colors: [darkRed, red],
+  );
+
+  static const avatarColors = [
+    brightRed,
+    red,
+    burgundy,
+    roseRed,
+    Color(0xFF8A8A90),
+  ];
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Shared visual primitives
+// ─────────────────────────────────────────────────────────────
+
+class _AmbientBackground extends StatelessWidget {
+  const _AmbientBackground();
+
+  Widget _glow(double size, Color color, double opacity) {
+    return IgnorePointer(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            colors: [color.withOpacity(opacity), color.withOpacity(0)],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [_Palette.bg2, _Palette.bg, _Palette.surface],
+              stops: [0.0, 0.55, 1.0],
+            ),
+          ),
+        ),
+        Positioned(top: -110, right: -90, child: _glow(300, _Palette.red, 0.22)),
+        Positioned(top: 300, left: -150, child: _glow(320, _Palette.burgundy, 0.32)),
+        Positioned(
+          bottom: -130,
+          right: -110,
+          child: _glow(300, _Palette.darkRed, 0.26),
+        ),
+      ],
+    );
+  }
+}
+
+class _Glass extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final double radius;
+
+  const _Glass({
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.radius = 20,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final r = BorderRadius.circular(radius);
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: r,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.35),
+            blurRadius: 22,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: r,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+          child: Container(
+            padding: padding,
+            decoration: BoxDecoration(
+              borderRadius: r,
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [_Palette.glassFill, _Palette.glassFillSoft],
+              ),
+              border: Border.all(color: _Palette.glassBorder),
+            ),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RedButton extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final VoidCallback? onPressed;
+  final bool expand;
+
+  const _RedButton({
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.expand = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final button = Container(
+      decoration: BoxDecoration(
+        gradient: _Palette.redGradient,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: _Palette.red.withOpacity(0.38),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onPressed,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, color: Colors.white, size: 15),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    return expand ? SizedBox(width: double.infinity, child: button) : button;
+  }
+}
+
+class _GhostButton extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final VoidCallback onPressed;
+
+  const _GhostButton({
+    required this.label,
+    required this.onPressed,
+    this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _Palette.glassBorder),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onPressed,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, color: _Palette.textSecondary, size: 15),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: _Palette.textSecondary,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Models ───────────────────────────────────────────────────────────────────
+
 class Driver {
-  final String id;
-  final String uniqueId; // for internal use, not from backend
+  final int id;
+  final String driverId;
   final String name;
   final String phone;
   final String busId;
   final String route;
-  final String status; // 'Active' | 'Inactive'
-  final String avatarInitials;
+  final String status;
 
   const Driver({
     required this.id,
+    required this.driverId,
     required this.name,
     required this.phone,
     required this.busId,
     required this.route,
     required this.status,
-    required this.avatarInitials,
-    required this.uniqueId,
   });
 
-  bool get isActive => status == 'Active';
+  bool get isActive => status.toLowerCase() == 'active';
 
-  static Driver fromJson(Map<String, dynamic> json) {
-    final rawDbId = (json['id'] ?? '').toString();
-    final driverCode = (json['driverId'] ?? json['uniqueID'] ?? json['uniqueId'] ?? rawDbId).toString();
-    final name = (json['fullName'] ?? json['full_name'] ?? '').toString();
-
-    final initials = name
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((e) => e.isNotEmpty)
-        .take(2)
-        .map((w) => w[0].toUpperCase())
-        .join();
+  factory Driver.fromJson(Map<String, dynamic> j) {
+    final rawId = j['id'] ?? j['driverId'] ?? 0;
+    final int parsedId = rawId is int ? rawId : int.tryParse(rawId.toString()) ?? 0;
 
     return Driver(
-      id: driverCode.isEmpty ? rawDbId : driverCode,
-      name: name,
-      phone: (json['phone'] ?? '').toString(),
-      busId: (json['busId'] ?? json['bus_id'] ?? json['busNumber'] ?? '').toString(),
-      route: (json['route'] ?? json['routeName'] ?? '').toString(),
-      status: (json['status'] ?? 'Active').toString(),
-      avatarInitials: initials.isEmpty ? '??' : initials,
-      uniqueId: rawDbId.isEmpty ? driverCode : rawDbId,
+      id: parsedId,
+      driverId: (j['driverId'] ?? j['uniqueId'] ?? 'DRV$parsedId').toString(),
+      name: (j['fullName'] ?? j['name'] ?? '').toString(),
+      phone: (j['phone'] ?? '').toString(),
+      busId: (j['busId'] ?? 'Not assigned').toString(),
+      route: (j['route'] ?? 'Not assigned').toString(),
+      status: (j['status'] ?? 'Active').toString(),
     );
+  }
+
+  String get initials {
+    final parts = name.trim().split(RegExp(r'\s+'));
+    if (parts.length >= 2 && parts[0].isNotEmpty && parts[1].isNotEmpty) {
+      return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+    }
+    return name.isNotEmpty ? name[0].toUpperCase() : '?';
   }
 }
 
-// ── SCREEN ──
+// ── Screen ────────────────────────────────────────────────────────────────────
+
 class ManageDriversScreen extends StatefulWidget {
   const ManageDriversScreen({super.key});
 
@@ -62,364 +306,286 @@ class ManageDriversScreen extends StatefulWidget {
 }
 
 class _ManageDriversScreenState extends State<ManageDriversScreen> {
-  final TextEditingController _searchController = TextEditingController();
-  final TextEditingController _routeFilterController = TextEditingController();
-
+  List<Driver> _allDrivers = [];
+  List<Driver> _filtered = [];
+  bool _loading = true;
   String _searchQuery = '';
-  String _routeFilter = '';
 
+  final _searchCtrl = TextEditingController();
   final AdminService _adminService = AdminService();
 
-  bool _loading = true;
-  String? _error;
-
-  List<Driver> _allDrivers = const [];
+  int get _activeCount => _allDrivers.where((d) => d.isActive).length;
+  int get _inactiveCount => _allDrivers.where((d) => !d.isActive).length;
 
   @override
   void initState() {
     super.initState();
     _fetchDrivers();
-
-    _searchController.addListener(() {
-      setState(() => _searchQuery = _searchController.text);
-    });
-    _routeFilterController.addListener(() {
-      setState(() => _routeFilter = _routeFilterController.text);
-    });
   }
-
-  Future<void> _fetchDrivers() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-
-    try {
-      final raw = await _adminService.getDrivers();
-      final list = (raw).map((e) => Driver.fromJson(e as Map<String, dynamic>)).toList();
-
-      setState(() {
-        _allDrivers = list;
-        _loading = false;
-      });
-    } catch (e) {
-      setState(() {
-        _error = e.toString();
-        _loading = false;
-      });
-    }
-  }
-
-  List<Driver> get _filteredDrivers {
-    return _allDrivers.where((d) {
-      final q = _searchQuery.toLowerCase();
-      final matchesSearch = q.isEmpty ||
-          d.name.toLowerCase().contains(q) ||
-          d.id.toLowerCase().contains(q) ||
-          d.busId.toLowerCase().contains(q);
-
-      final matchesRoute = _routeFilter.isEmpty ||
-          d.route.toLowerCase().contains(_routeFilter.toLowerCase());
-
-      return matchesSearch && matchesRoute;
-    }).toList();
-  }
-
-  int get _activeCount => _allDrivers.where((d) => d.isActive).length;
-  int get _inactiveCount => _allDrivers.where((d) => !d.isActive).length;
-  int get _totalDrivers => _allDrivers.length;
-
-  static const _orange = AppColors.accentGreen;
-  static const _orangeDark = AppColors.darkNavy;
-  static const _green = AppColors.badgeDot;
-  static const _grey = AppColors.textMuted;
-  static const _bg = AppColors.bgGradientStart;
 
   @override
   void dispose() {
-    _searchController.dispose();
-    _routeFilterController.dispose();
+    _searchCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _fetchDrivers() async {
+    try {
+      final raw = await _adminService.getDrivers();
+      if (!mounted) return;
+      final list = raw.map((e) => Driver.fromJson(e as Map<String, dynamic>)).toList();
+      setState(() {
+        _allDrivers = list;
+        _filtered = List.from(_allDrivers);
+        _loading = false;
+      });
+      _applyFilters();
+    } catch (e) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _applyFilters() {
+    setState(() {
+      final q = _searchQuery.toLowerCase();
+      _filtered = _allDrivers.where((d) {
+        return q.isEmpty ||
+            d.name.toLowerCase().contains(q) ||
+            d.driverId.toLowerCase().contains(q) ||
+            d.busId.toLowerCase().contains(q) ||
+            d.route.toLowerCase().contains(q) ||
+            d.phone.toLowerCase().contains(q);
+      }).toList();
+    });
+  }
+
+  Color _avatarColor(String initials) {
+    if (initials.isEmpty || initials == '?') return _Palette.avatarColors[0];
+    final colors = _Palette.avatarColors;
+    return colors[initials.codeUnitAt(0) % colors.length];
+  }
+
+  Color _statusColor(String status) {
+    switch (status.toUpperCase()) {
+      case 'ACTIVE':
+        return _Palette.textPrimary;
+      case 'INACTIVE':
+        return _Palette.textMuted;
+      default:
+        return _Palette.brightRed;
+    }
+  }
+
+  Color _statusBg(String status) {
+    switch (status.toUpperCase()) {
+      case 'ACTIVE':
+        return Colors.white.withOpacity(0.10);
+      case 'INACTIVE':
+        return Colors.white.withOpacity(0.04);
+      default:
+        return _Palette.brightRed.withOpacity(0.16);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final filtered = _filteredDrivers;
-
     return Scaffold(
-      backgroundColor: _bg,
-      body: SafeArea(
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text('Failed to load drivers', style: TextStyle(fontSize: 16, color: Colors.grey[700])),
-                          const SizedBox(height: 8),
-                          Text(_error!, style: const TextStyle(fontSize: 12, color: Colors.red)),
-                          const SizedBox(height: 16),
-                          ElevatedButton(
-                            onPressed: _fetchDrivers,
-                            style: ElevatedButton.styleFrom(backgroundColor: _orange),
-                            child: const Text('Retry'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                : Column(
-                    children: [
-                      _buildHeader(filtered.length),
-                      Expanded(
+      backgroundColor: _Palette.bg,
+      body: Stack(
+        children: [
+          const Positioned.fill(child: _AmbientBackground()),
+          Column(
+            children: [
+              _buildHeader(context),
+              Expanded(
+                child: _loading
+                    ? const Center(
+                        child: CircularProgressIndicator(
+                          color: _Palette.brightRed,
+                        ),
+                      )
+                    : RefreshIndicator(
+                        onRefresh: _fetchDrivers,
+                        color: _Palette.brightRed,
+                        backgroundColor: _Palette.surface,
                         child: SingleChildScrollView(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.all(16),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              _buildExportButton(),
                               const SizedBox(height: 16),
-                              _buildActionButtons(),
+                              _buildFiltersCard(),
                               const SizedBox(height: 16),
-                              _buildSearchAndFilter(),
+                              _buildDriverTable(),
                               const SizedBox(height: 16),
-                              _buildDriverRecordsCard(filtered),
-                              const SizedBox(height: 16),
-                              _buildStatCard('Active Drivers', _activeCount, _green, Icons.check_circle_outline),
-                              const SizedBox(height: 12),
-                              _buildStatCard('Inactive Drivers', _inactiveCount, _grey, Icons.cancel_outlined),
-                              const SizedBox(height: 12),
-                              _buildStatCard('Total Buses', _totalDrivers, _orange, Icons.directions_bus_outlined),
+                              _buildSummaryCards(),
                               const SizedBox(height: 24),
                             ],
                           ),
                         ),
                       ),
-                    ],
-                  ),
-      ),
-    );
-  }
-
-  // ── HEADER ──
-  Widget _buildHeader(int count) {
-    return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        children: [
-          GestureDetector(
-            onTap: () => Navigator.maybePop(context),
-            child: const Icon(Icons.arrow_back, color: Colors.black87, size: 22),
-          ),
-          const SizedBox(width: 12),
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [_orange, _orangeDark], begin: Alignment.topLeft, end: Alignment.bottomRight),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Icon(Icons.person_outlined, color: Colors.white, size: 26),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Manage Drivers',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF1A1A2E)),
-                ),
-                Text('$count drivers found', style: TextStyle(fontSize: 12, color: Colors.grey[500])),
-              ],
-            ),
-          ),
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: const Color(0xFFF0F0F0),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.grey.shade300),
-            ),
-            child: const Icon(Icons.account_circle_outlined, color: Colors.grey, size: 28),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
 
-  // ── ACTION BUTTONS ──
-  Widget _buildActionButtons() {
+  // ── HEADER ───────────────────────────────────────────────────────────────────
+  Widget _buildHeader(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 8, offset: const Offset(0, 2))],
+      decoration: const BoxDecoration(
+        color: _Palette.bg2,
+        border: Border(bottom: BorderSide(color: _Palette.divider)),
       ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: SafeArea(
+        bottom: false,
+        child: Row(
+          children: [
+            GestureDetector(
+              onTap: () => Navigator.pop(context),
+              child: const Icon(
+                Icons.arrow_back_ios_new,
+                color: _Palette.textPrimary,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  Text(
+                    'Manage Drivers',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: _Palette.textPrimary,
+                    ),
+                  ),
+                  Text(
+                    'View and manage all driver accounts and bus assignments',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: _Palette.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            _GhostButton(
+              label: 'Export',
+              icon: Icons.upload_outlined,
+              onPressed: () => ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(const SnackBar(content: Text('Exporting driver data...'))),
+            ),
+            const SizedBox(width: 8),
+            _RedButton(
+              label: 'Add Driver',
+              icon: Icons.add,
+              onPressed: () => _showAddDriverDialog(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildExportButton() {
+    return _Glass(
+      radius: 16,
+      padding: const EdgeInsets.all(14),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          OutlinedButton.icon(
-            onPressed: _onExport,
-            icon: const Icon(Icons.download_outlined, size: 18),
-            label: const Text('Export'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.black87,
-              side: BorderSide(color: Colors.grey.shade300),
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-            ),
+          _GhostButton(
+            label: 'Export',
+            icon: Icons.upload_outlined,
+            onPressed: () => ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(const SnackBar(content: Text('Exporting driver data...'))),
           ),
-          const SizedBox(width: 12),
-          ElevatedButton.icon(
-            onPressed: _onAddDriver,
-            icon: const Icon(Icons.add, size: 18),
-            label: const Text('Add Driver'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _orange,
-              foregroundColor: Colors.white,
-              elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-            ),
+          const SizedBox(width: 8),
+          _RedButton(
+            label: 'Add Driver',
+            icon: Icons.add,
+            onPressed: () => _showAddDriverDialog(),
           ),
         ],
       ),
     );
   }
 
-  void _onExport() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Exporting driver data...'),
-        backgroundColor: _orange,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
-
-  void _onAddDriver() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _AddDriverSheet(
-        onAdd: (name, busNumber, phone, routeName) async {
-          Navigator.pop(context);
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Adding driver...'),
-              backgroundColor: _orange,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-
-          try {
-            await _adminService.addDriver(
-              fullName: name,
-              busNumber: busNumber,
-              phone: phone,
-              routeName: routeName,
-            );
-            await _fetchDrivers();
-
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Driver added successfully'),
-                  backgroundColor: _green,
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
-            }
-          } catch (e) {
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Failed to add driver: $e'),
-                  backgroundColor: Colors.red,
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
-            }
-          }
-        },
-      ),
-    );
-  }
-
-  // ── SEARCH & FILTER ──
-  Widget _buildSearchAndFilter() {
-    return Container(
+  // ── FILTERS CARD ─────────────────────────────────────────────────────────────
+  Widget _buildFiltersCard() {
+    return _Glass(
+      radius: 18,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 8, offset: const Offset(0, 2))],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
             'Search Drivers',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF1A1A2E)),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _searchController,
-            decoration: InputDecoration(
-              hintText: 'Search by name, ID, bus, or email...',
-              hintStyle: TextStyle(fontSize: 13, color: Colors.grey[400]),
-              prefixIcon: Icon(Icons.search, color: Colors.grey[400], size: 20),
-              filled: true,
-              fillColor: const Color(0xFFF8F9FF),
-              contentPadding: const EdgeInsets.symmetric(vertical: 12),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: Colors.grey.shade200),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: Colors.grey.shade200),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: _orange),
-              ),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: _Palette.textSecondary,
             ),
           ),
-          const SizedBox(height: 14),
-          const Text(
-            'Filter by Route',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF1A1A2E)),
-          ),
           const SizedBox(height: 8),
-          TextField(
-            controller: _routeFilterController,
-            decoration: InputDecoration(
-              hintText: '',
-              prefixIcon: Icon(Icons.filter_alt_outlined, color: Colors.grey[400], size: 20),
-              filled: true,
-              fillColor: const Color(0xFFF8F9FF),
-              contentPadding: const EdgeInsets.symmetric(vertical: 12),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: Colors.grey.shade200),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: Colors.grey.shade200),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: _orange),
+          Container(
+            decoration: BoxDecoration(
+              color: _Palette.inputFill,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: _Palette.glassBorder),
+            ),
+            child: TextField(
+              controller: _searchCtrl,
+              onChanged: (v) {
+                _searchQuery = v;
+                _applyFilters();
+              },
+              style: const TextStyle(fontSize: 14, color: _Palette.textPrimary),
+              cursorColor: _Palette.brightRed,
+              decoration: InputDecoration(
+                hintText: 'Search by name, ID, bus, or route...',
+                hintStyle: const TextStyle(
+                  fontSize: 13,
+                  color: _Palette.textMuted,
+                ),
+                prefixIcon: const Icon(
+                  Icons.search,
+                  color: _Palette.textMuted,
+                  size: 18,
+                ),
+                suffixIcon: _searchQuery.isNotEmpty
+                    ? GestureDetector(
+                        onTap: () {
+                          _searchCtrl.clear();
+                          _searchQuery = '';
+                          _applyFilters();
+                        },
+                        child: const Icon(
+                          Icons.close,
+                          color: _Palette.textMuted,
+                          size: 16,
+                        ),
+                      )
+                    : null,
+                filled: false,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
               ),
             ),
           ),
@@ -428,126 +594,260 @@ class _ManageDriversScreenState extends State<ManageDriversScreen> {
     );
   }
 
-  // ── DRIVER RECORDS CARD ──
-  Widget _buildDriverRecordsCard(List<Driver> drivers) {
+  // ── DRIVER TABLE ─────────────────────────────────────────────────────────────
+  Widget _buildDriverTable() {
+    final r = BorderRadius.circular(20);
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 8, offset: const Offset(0, 2))],
+        borderRadius: r,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.35),
+            blurRadius: 22,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
-      child: Column(
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(colors: [_orange, _orangeDark], begin: Alignment.centerLeft, end: Alignment.centerRight),
-              borderRadius: BorderRadius.only(topLeft: Radius.circular(16), topRight: Radius.circular(16)),
+      child: ClipRRect(
+        borderRadius: r,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: r,
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [_Palette.glassFill, _Palette.glassFillSoft],
+              ),
+              border: Border.all(color: _Palette.glassBorder),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Driver Records', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 2),
-                Text('Showing 1-${drivers.length} of ${_allDrivers.length}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                // Table header banner
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: _Palette.redGradient,
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(20),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _Palette.red.withOpacity(0.3),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Driver Records',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            Text(
+                              'Showing ${_filtered.length} of ${_allDrivers.length} drivers',
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (_searchQuery.isNotEmpty)
+                        TextButton(
+                          onPressed: () {
+                            _searchCtrl.clear();
+                            setState(() {
+                              _searchQuery = '';
+                              _applyFilters();
+                            });
+                          },
+                          child: const Text(
+                            'Clear search',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+
+                // Column labels
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    children: const [
+                      Expanded(
+                        flex: 4,
+                        child: Text(
+                          'DRIVER',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: _Palette.textMuted,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 3,
+                        child: Text(
+                          'ROUTE',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: _Palette.textMuted,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 3,
+                        child: Text(
+                          'STATUS',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: _Palette.textMuted,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 76,
+                        child: Text(
+                          'ACTIONS',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: _Palette.textMuted,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const Divider(height: 1, color: _Palette.divider),
+
+                // Rows
+                if (_filtered.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(
+                      child: Text(
+                        'No drivers match your filters.',
+                        style: TextStyle(fontSize: 13, color: _Palette.textMuted),
+                      ),
+                    ),
+                  )
+                else
+                  ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: _filtered.length,
+                    separatorBuilder: (_, _) =>
+                        const Divider(height: 1, color: _Palette.divider),
+                    itemBuilder: (_, i) => _buildDriverRow(_filtered[i]),
+                  ),
               ],
             ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            color: const Color(0xFFF8F9FF),
-            child: const Row(
-              children: [
-                Expanded(
-                  flex: 3,
-                  child: Text(
-                    'DRIVER',
-                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF9CA3AF), letterSpacing: 1.2),
-                  ),
-                ),
-                Expanded(
-                  flex: 3,
-                  child: Text(
-                    'CONTACT',
-                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF9CA3AF), letterSpacing: 1.2),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (drivers.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 40),
-              child: Column(
-                children: [
-                  Icon(Icons.search_off_outlined, size: 48, color: Color(0xFFD1D5DB)),
-                  SizedBox(height: 12),
-                  Text('Search to get info', style: TextStyle(fontSize: 14, color: Color(0xFF9CA3AF), fontWeight: FontWeight.w500)),
-                ],
-              ),
-            )
-          else
-            ...drivers.asMap().entries.map((entry) => _buildDriverRow(entry.value, entry.key)),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildDriverRow(Driver driver, int index) {
-    final isEven = index.isEven;
+  Widget _buildDriverRow(Driver d) {
+    final color = _avatarColor(d.initials);
 
-    return GestureDetector(
-      onTap: () => _showDriverDetails(driver),
-      child: Container(
+    return InkWell(
+      onTap: () => _showDriverDetail(d),
+      child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: isEven ? Colors.white : const Color(0xFFFAFAFF),
-          border: const Border(bottom: BorderSide(color: Color(0xFFF3F4F6), width: 1)),
-        ),
         child: Row(
           children: [
+            // Avatar + name + bus
             Expanded(
-              flex: 3,
+              flex: 4,
               child: Row(
                 children: [
                   Container(
-                    width: 38,
-                    height: 38,
+                    width: 34,
+                    height: 34,
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: driver.isActive
-                            ? [const Color(0xFFFF9800), const Color(0xFFF57C00)]
-                            : [Colors.grey.shade400, Colors.grey.shade500],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
+                      color: color.withOpacity(0.18),
                       shape: BoxShape.circle,
+                      border: Border.all(color: color.withOpacity(0.4)),
                     ),
                     child: Center(
                       child: Text(
-                        driver.avatarInitials,
-                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                        d.initials,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: color,
+                        ),
                       ),
                     ),
                   ),
                   const SizedBox(width: 10),
-                  Flexible(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(driver.name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1A1A2E)), overflow: TextOverflow.ellipsis),
-                        const SizedBox(height: 2),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: driver.isActive ? const Color(0xFFDCFCE7) : const Color(0xFFF3F4F6),
-                            borderRadius: BorderRadius.circular(20),
+                        Text(
+                          d.name,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: _Palette.textPrimary,
                           ),
-                          child: Text(
-                            driver.status,
-                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: driver.isActive ? _green : Colors.grey),
-                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.directions_bus_outlined,
+                              size: 10,
+                              color: _Palette.textMuted,
+                            ),
+                            const SizedBox(width: 3),
+                            Expanded(
+                              child: Text(
+                                d.busId,
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  color: _Palette.textMuted,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -555,39 +855,73 @@ class _ManageDriversScreenState extends State<ManageDriversScreen> {
                 ],
               ),
             ),
+
+            // Route
             Expanded(
               flex: 3,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.phone_outlined, size: 12, color: Colors.grey[400]),
-                      const SizedBox(width: 4),
-                      Text(driver.phone.isEmpty ? '—' : driver.phone, style: TextStyle(fontSize: 11, color: Colors.grey[600])),
-                    ],
+              child: Text(
+                d.route,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: _Palette.textSecondary,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+
+            // Status badge
+            Expanded(
+              flex: 3,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
                   ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Icon(Icons.directions_bus_outlined, size: 12, color: Colors.grey[400]),
-                      const SizedBox(width: 4),
-                      Text(driver.busId, style: const TextStyle(fontSize: 11, color: _orange, fontWeight: FontWeight.w600)),
-                    ],
+                  decoration: BoxDecoration(
+                    color: _statusBg(d.status),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: _statusColor(d.status).withOpacity(0.35),
+                    ),
+                  ),
+                  child: Text(
+                    d.status,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: _statusColor(d.status),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+            // Actions: Edit and Delete
+            SizedBox(
+              width: 76,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.edit_outlined, size: 18, color: _Palette.textSecondary),
+                    tooltip: 'Edit driver',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                    splashRadius: 18,
+                    onPressed: () => _showEditDriverDialog(d),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline, size: 18, color: _Palette.brightRed),
+                    tooltip: 'Delete driver',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                    splashRadius: 18,
+                    onPressed: () => _confirmDeleteDriver(d),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(width: 4),
-            IconButton(
-              tooltip: 'Edit driver',
-              icon: const Icon(Icons.edit_outlined, color: AppColors.darkNavy, size: 20),
-              onPressed: () => _openEditDriverSheet(driver),
-            ),
-            IconButton(
-              tooltip: 'Delete driver',
-              icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 20),
-              onPressed: () => _confirmDeleteDriver(driver),
             ),
           ],
         ),
@@ -595,206 +929,260 @@ class _ManageDriversScreenState extends State<ManageDriversScreen> {
     );
   }
 
-  void _showDriverDetails(Driver driver) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _DriverDetailsSheet(
-        driver: driver,
-        onRefresh: _fetchDrivers,
-      ),
+  // ── SUMMARY CARDS ─────────────────────────────────────────────────────────────
+  Widget _buildSummaryCards() {
+    return Column(
+      children: [
+        _summaryCard(
+          label: 'Active Drivers',
+          count: _activeCount,
+          color: _Palette.textPrimary,
+          icon: Icons.check_circle_outline,
+        ),
+        const SizedBox(height: 12),
+        _summaryCard(
+          label: 'Inactive Drivers',
+          count: _inactiveCount,
+          color: _Palette.roseRed,
+          icon: Icons.cancel_outlined,
+        ),
+        const SizedBox(height: 12),
+        _summaryCard(
+          label: 'Total Drivers',
+          count: _allDrivers.length,
+          color: _Palette.brightRed,
+          icon: Icons.directions_bus_outlined,
+        ),
+      ],
     );
   }
 
-  void _openEditDriverSheet(Driver driver) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _EditDriverSheet(
-        driver: driver,
-        onUpdated: _fetchDrivers,
-      ),
-    );
-  }
-
-  Future<void> _confirmDeleteDriver(Driver driver) async {
-    final int? driverDbId = int.tryParse(driver.uniqueId) ?? int.tryParse(driver.id);
-    if (driverDbId == null) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Invalid driver id'), backgroundColor: Colors.red),
-      );
-      return;
-    }
-
-    final bool? ok = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Delete driver'),
-        content: Text('Are you sure you want to delete ${driver.name}?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
-          ),
-        ],
-      ),
-    );
-
-    if (ok != true) return;
-
-    try {
-      await _adminService.deleteDriver(id: driverDbId);
-      await _fetchDrivers();
-
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Driver deleted successfully'), backgroundColor: _green),
-      );
-    } catch (e) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to delete driver: $e'), backgroundColor: Colors.red),
-      );
-    }
-  }
-
-
-  // ── STAT CARDS ──
-  Widget _buildStatCard(String label, int value, Color color, IconData icon) {
+  Widget _summaryCard({
+    required String label,
+    required int count,
+    required Color color,
+    required IconData icon,
+  }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border(left: BorderSide(color: color, width: 4)),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 8, offset: const Offset(0, 2))],
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: TextStyle(fontSize: 13, color: Colors.grey[500], fontWeight: FontWeight.w500)),
-                const SizedBox(height: 6),
-                Text(value.toString(), style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: Color(0xFF1A1A2E))),
-              ],
-            ),
-          ),
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(color: color.withOpacity(0.1), shape: BoxShape.circle),
-            child: Icon(icon, color: color, size: 26),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.3),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
-    );
-  }
-}
-
-// ── DRIVER DETAILS BOTTOM SHEET ──
-class _DriverDetailsSheet extends StatelessWidget {
-  final Driver driver;
-  final VoidCallback? onRefresh;
-  const _DriverDetailsSheet({required this.driver, this.onRefresh});
-
-  static const _orange = Color(0xFFFF9800);
-  static const _green = Color(0xFF4CAF50);
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.only(topLeft: Radius.circular(24), topRight: Radius.circular(24)),
-      ),
-      padding: const EdgeInsets.all(24),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2))),
-            const SizedBox(height: 16),
-            Container(
-              width: 64,
-              height: 64,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(colors: [_orange, Color(0xFFF57C00)]),
-                shape: BoxShape.circle,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [_Palette.glassFill, _Palette.glassFillSoft],
               ),
-              child: Center(
-                child: Text(driver.avatarInitials, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
-              ),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: _Palette.glassBorder),
             ),
-            const SizedBox(height: 10),
-            Text(driver.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.darkNavy)),
-            const SizedBox(height: 4),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-              decoration: BoxDecoration(
-                color: driver.isActive ? const Color(0xFFDCFCE7) : const Color(0xFFF3F4F6),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                driver.status,
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: driver.isActive ? _green : Colors.grey),
-              ),
-            ),
-            const SizedBox(height: 14),
-            _detailRow(Icons.phone_outlined, 'Phone', driver.phone.isEmpty ? '—' : driver.phone),
-            _detailRow(Icons.directions_bus_outlined, 'Bus ID', driver.busId.isEmpty ? 'BUS-101' : driver.busId),
-            _detailRow(Icons.alt_route_outlined, 'Route', driver.route.isEmpty ? 'Route A - Downtown' : driver.route),
-            const SizedBox(height: 16),
-            Row(
+            child: Stack(
               children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.black87,
-                      side: BorderSide(color: Colors.grey.shade300),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                    child: const Text('Close'),
-                  ),
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: 4,
+                  child: Container(color: color),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      showModalBottomSheet(
-                        context: context,
-                        isScrollControlled: true,
-                        backgroundColor: Colors.transparent,
-                        builder: (_) => _EditDriverSheet(
-                          driver: driver,
-                          onUpdated: onRefresh,
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            label,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: _Palette.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '$count',
+                            style: TextStyle(
+                              fontSize: 28,
+                              fontWeight: FontWeight.w800,
+                              color: color,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: color.withOpacity(0.12),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: color.withOpacity(0.3)),
                         ),
-                      );
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.accentGreen,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                    child: const Text('Edit Driver'),
+                        child: Icon(icon, color: color, size: 22),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-          ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ── DRIVER DETAIL BOTTOM SHEET ───────────────────────────────────────────────
+  void _showDriverDetail(Driver d) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (_) => ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+          child: Container(
+            decoration: BoxDecoration(
+              color: _Palette.bg2.withOpacity(0.94),
+              border: const Border(top: BorderSide(color: _Palette.glassBorder)),
+            ),
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.18),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: _avatarColor(d.initials).withOpacity(0.18),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: _avatarColor(d.initials).withOpacity(0.4),
+                        ),
+                      ),
+                      child: Center(
+                        child: Text(
+                          d.initials,
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: _avatarColor(d.initials),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            d.name,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: _Palette.textPrimary,
+                            ),
+                          ),
+                          Text(
+                            'ID: ${d.driverId}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: _Palette.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _statusBg(d.status),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: _statusColor(d.status).withOpacity(0.35),
+                        ),
+                      ),
+                      child: Text(
+                        d.status,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: _statusColor(d.status),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 22),
+                _detailRow(
+                  Icons.directions_bus_outlined,
+                  'Bus Number',
+                  d.busId,
+                ),
+                _detailRow(Icons.alt_route_outlined, 'Route', d.route),
+                _detailRow(
+                  Icons.phone_outlined,
+                  'Phone',
+                  d.phone.isEmpty ? 'N/A' : d.phone,
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _GhostButton(
+                        label: 'Delete',
+                        icon: Icons.delete_outline,
+                        onPressed: () {
+                          Navigator.pop(context);
+                          _confirmDeleteDriver(d);
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _RedButton(
+                        label: 'Edit Driver',
+                        icon: Icons.edit_outlined,
+                        expand: true,
+                        onPressed: () {
+                          Navigator.pop(context);
+                          _showEditDriverDialog(d);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -802,319 +1190,223 @@ class _DriverDetailsSheet extends StatelessWidget {
 
   Widget _detailRow(IconData icon, String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(color: const Color(0xFFFFF3E0), borderRadius: BorderRadius.circular(8)),
-            child: Icon(icon, color: _orange, size: 18),
+          Icon(icon, size: 16, color: _Palette.textMuted),
+          const SizedBox(width: 10),
+          Text(
+            '$label: ',
+            style: const TextStyle(fontSize: 13, color: _Palette.textSecondary),
           ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
-              Text(value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF1A1A2E))),
-            ],
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: _Palette.textPrimary,
+            ),
           ),
         ],
       ),
     );
   }
-}
 
-// ── EDIT DRIVER BOTTOM SHEET ──
-class _EditDriverSheet extends StatefulWidget {
-  final Driver driver;
-  final VoidCallback? onUpdated;
-  const _EditDriverSheet({required this.driver, this.onUpdated});
-
-  @override
-  State<_EditDriverSheet> createState() => _EditDriverSheetState();
-}
-
-class _EditDriverSheetState extends State<_EditDriverSheet> {
-  final _nameController = TextEditingController();
-  final _phoneController = TextEditingController();
-  final _busIdController = TextEditingController();
-
-  final AdminService _adminService = AdminService();
-
-  List<String> _availableRoutes = [
-    'Route A - Downtown',
-    'Route B - North Side',
-    'Route C - East District',
-    'Route D - West End',
-    'Route E - South Gate',
-  ];
-  String? _selectedRoute;
-  bool _loadingRoutes = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _nameController.text = widget.driver.name;
-    _phoneController.text = widget.driver.phone;
-    _busIdController.text = widget.driver.busId;
-    _selectedRoute = widget.driver.route.isNotEmpty ? widget.driver.route : null;
-    _loadSystemRoutes();
-  }
-
-  Future<void> _loadSystemRoutes() async {
-    try {
-      final routesData = await _adminService.getRoutes();
-      final routeNames = routesData
-          .map((r) => (r['name'] ?? r['routeName'] ?? '').toString())
-          .where((n) => n.isNotEmpty)
-          .toSet()
-          .toList();
-
-      if (routeNames.isNotEmpty && mounted) {
-        setState(() {
-          _availableRoutes = routeNames;
-          if (_selectedRoute == null || !_availableRoutes.contains(_selectedRoute)) {
-            _selectedRoute = _availableRoutes.first;
-          }
-          _loadingRoutes = false;
-        });
-      } else {
-        if (mounted) setState(() => _loadingRoutes = false);
-      }
-    } catch (_) {
-      if (mounted) setState(() => _loadingRoutes = false);
-    }
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _phoneController.dispose();
-    _busIdController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    final fullName = _nameController.text.trim();
-    final phone = _phoneController.text.trim();
-    final busId = _busIdController.text.trim();
-    final routeName = _selectedRoute ?? '';
-
-    if (fullName.isEmpty || busId.isEmpty || routeName.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please fill required fields'), backgroundColor: Colors.red),
-      );
-      return;
-    }
-
-    if (phone.isNotEmpty && phone.length != 11) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Phone number must be exactly 11 digits'),
-          backgroundColor: Colors.red,
+  Future<void> _confirmDeleteDriver(Driver d) async {
+    final bool? ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        backgroundColor: _Palette.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: _Palette.glassBorder),
         ),
-      );
-      return;
-    }
-
-    try {
-      final driverId = int.tryParse(widget.driver.uniqueId) ?? int.tryParse(widget.driver.id);
-      if (driverId == null) {
-        throw Exception('Invalid driver id: ${widget.driver.id}');
-      }
-
-      await _adminService.updateDriver(
-        id: driverId,
-        fullName: fullName,
-        busNumber: busId,
-        phone: phone,
-        routeName: routeName,
-      );
-
-      widget.onUpdated?.call();
-
-      if (!context.mounted) return;
-      Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Driver updated successfully'), backgroundColor: AppColors.accentGreen),
-      );
-    } catch (e) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to update driver: $e'), backgroundColor: Colors.red),
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.only(topLeft: Radius.circular(24), topRight: Radius.circular(24)),
+        title: const Text(
+          'Delete Driver',
+          style: TextStyle(
+            color: _Palette.textPrimary,
+            fontWeight: FontWeight.w700,
+          ),
         ),
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2))),
+        content: Text(
+          'Are you sure you want to delete ${d.name}?',
+          style: const TextStyle(color: _Palette.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(color: _Palette.textSecondary),
             ),
-            const SizedBox(height: 16),
-            const Text(
-              'Edit Driver',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.darkNavy),
-            ),
-            const SizedBox(height: 16),
-            _field(_nameController, 'Full Name', Icons.person_outline),
-            _phoneField(_phoneController, 'Phone Number (11 digits max)'),
-            _field(_busIdController, 'Bus Number', Icons.directions_bus_outlined),
-            _routeDropdown(),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: _submit,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.accentGreen,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                ),
-                child: const Text('Save Changes', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text(
+              'Delete',
+              style: TextStyle(
+                color: _Palette.brightRed,
+                fontWeight: FontWeight.w700,
               ),
             ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _field(TextEditingController ctrl, String hint, IconData icon) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: TextField(
-        controller: ctrl,
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: TextStyle(fontSize: 13, color: Colors.grey[400]),
-          prefixIcon: Icon(icon, color: Colors.grey[400], size: 18),
-          filled: true,
-          fillColor: const Color(0xFFF8F9FF),
-          contentPadding: const EdgeInsets.symmetric(vertical: 12),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: Colors.grey.shade200),
           ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: Colors.grey.shade200),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: AppColors.accentGreen),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _phoneField(TextEditingController ctrl, String hint) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: TextField(
-        controller: ctrl,
-        keyboardType: TextInputType.phone,
-        maxLength: 11,
-        inputFormatters: [
-          FilteringTextInputFormatter.digitsOnly,
-          LengthLimitingTextInputFormatter(11),
         ],
-        decoration: InputDecoration(
-          hintText: hint,
-          counterText: '',
-          hintStyle: TextStyle(fontSize: 13, color: Colors.grey[400]),
-          prefixIcon: Icon(Icons.phone_outlined, color: Colors.grey[400], size: 18),
-          filled: true,
-          fillColor: const Color(0xFFF8F9FF),
-          contentPadding: const EdgeInsets.symmetric(vertical: 12),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: Colors.grey.shade200),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: Colors.grey.shade200),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: AppColors.accentGreen),
-          ),
-        ),
       ),
     );
+
+    if (ok != true) return;
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Deleting driver...'),
+        backgroundColor: _Palette.darkRed,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+
+    try {
+      await _adminService.deleteDriver(id: d.id);
+      await _fetchDrivers();
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Driver deleted successfully'),
+            backgroundColor: _Palette.red,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to delete driver: $e'),
+            backgroundColor: _Palette.darkRed,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
   }
 
-  Widget _routeDropdown() {
-    if (_selectedRoute != null && !_availableRoutes.contains(_selectedRoute)) {
-      _availableRoutes.add(_selectedRoute!);
-    }
-    if (_selectedRoute == null && _availableRoutes.isNotEmpty) {
-      _selectedRoute = _availableRoutes.first;
-    }
+  void _showAddDriverDialog() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _AddDriverSheet(
+        onAdd: (fullName, busNumber, phone, routeName) async {
+          Navigator.pop(context);
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: DropdownButtonFormField<String>(
-        value: _selectedRoute,
-        decoration: InputDecoration(
-          hintText: 'Select System Route',
-          hintStyle: TextStyle(fontSize: 13, color: Colors.grey[400]),
-          prefixIcon: Icon(Icons.alt_route_outlined, color: Colors.grey[400], size: 18),
-          filled: true,
-          fillColor: const Color(0xFFF8F9FF),
-          contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: Colors.grey.shade200),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: Colors.grey.shade200),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: AppColors.accentGreen),
-          ),
-        ),
-        items: _availableRoutes.map((routeName) {
-          return DropdownMenuItem<String>(
-            value: routeName,
-            child: Text(
-              routeName,
-              style: const TextStyle(fontSize: 13, color: AppColors.darkNavy, fontWeight: FontWeight.w500),
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Adding driver...'),
+              backgroundColor: _Palette.darkRed,
+              behavior: SnackBarBehavior.floating,
             ),
           );
-        }).toList(),
-        onChanged: (val) {
-          setState(() {
-            _selectedRoute = val;
-          });
+
+          try {
+            await _adminService.addDriver(
+              fullName: fullName,
+              busNumber: busNumber,
+              phone: phone,
+              routeName: routeName,
+            );
+
+            await _fetchDrivers();
+
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Driver added successfully'),
+                  backgroundColor: _Palette.red,
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            }
+          } catch (e) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Failed to add driver: $e'),
+                  backgroundColor: _Palette.darkRed,
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            }
+          }
+        },
+      ),
+    );
+  }
+
+  void _showEditDriverDialog(Driver d) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _EditDriverSheet(
+        driver: d,
+        onEdit: (fullName, busNumber, phone, routeName) async {
+          Navigator.pop(context);
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Updating driver...'),
+              backgroundColor: _Palette.darkRed,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+
+          try {
+            await _adminService.updateDriver(
+              id: d.id,
+              fullName: fullName,
+              busNumber: busNumber,
+              phone: phone,
+              routeName: routeName,
+            );
+
+            await _fetchDrivers();
+
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Driver updated successfully'),
+                  backgroundColor: _Palette.red,
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            }
+          } catch (e) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Failed to update driver: $e'),
+                  backgroundColor: _Palette.darkRed,
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            }
+          }
         },
       ),
     );
   }
 }
 
-// ── ADD DRIVER BOTTOM SHEET ──
+// ── ADD DRIVER BOTTOM SHEET ─────────────────────────────────────────────────
 class _AddDriverSheet extends StatefulWidget {
-  final Future<void> Function(String fullName, String busNumber, String phone, String routeName) onAdd;
+  final Future<void> Function(
+    String fullName,
+    String busNumber,
+    String phone,
+    String routeName,
+  ) onAdd;
+
   const _AddDriverSheet({required this.onAdd});
 
   @override
@@ -1122,127 +1414,207 @@ class _AddDriverSheet extends StatefulWidget {
 }
 
 class _AddDriverSheetState extends State<_AddDriverSheet> {
-  final _nameController = TextEditingController();
+  final _fullNameController = TextEditingController();
   final _phoneController = TextEditingController();
-  final _busIdController = TextEditingController();
-
+  final _busNumberController = TextEditingController();
   final AdminService _adminService = AdminService();
 
-  List<String> _availableRoutes = [
-    'Route A - Downtown',
-    'Route B - North Side',
-    'Route C - East District',
-    'Route D - West End',
-    'Route E - South Gate',
-  ];
-  String? _selectedRoute;
+  List<String> _routeOptions = [];
+  String? _selectedRouteName;
+
+  bool _loadingOptions = true;
+  String? _optionsError;
 
   @override
   void initState() {
     super.initState();
-    _loadSystemRoutes();
-  }
-
-  Future<void> _loadSystemRoutes() async {
-    try {
-      final routesData = await _adminService.getRoutes();
-      final routeNames = routesData
-          .map((r) => (r['name'] ?? r['routeName'] ?? '').toString())
-          .where((n) => n.isNotEmpty)
-          .toSet()
-          .toList();
-
-      if (routeNames.isNotEmpty && mounted) {
-        setState(() {
-          _availableRoutes = routeNames;
-          if (_selectedRoute == null || !_availableRoutes.contains(_selectedRoute)) {
-            _selectedRoute = _availableRoutes.first;
-          }
-        });
-      }
-    } catch (_) {}
+    _loadDropdownOptions();
   }
 
   @override
   void dispose() {
-    _nameController.dispose();
+    _fullNameController.dispose();
     _phoneController.dispose();
-    _busIdController.dispose();
+    _busNumberController.dispose();
     super.dispose();
   }
 
-  Future<void> _submit() async {
-    final name = _nameController.text.trim();
-    if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter Full Name'), backgroundColor: Colors.red),
-      );
-      return;
-    }
+  Future<void> _loadDropdownOptions() async {
+    setState(() {
+      _loadingOptions = true;
+      _optionsError = null;
+    });
 
+    try {
+      final routes = await _adminService.getRoutes();
+
+      setState(() {
+        _routeOptions = routes
+            .map((e) => e['name']?.toString() ?? '')
+            .where((value) => value.isNotEmpty)
+            .toSet()
+            .toList();
+        _routeOptions.sort();
+
+        if (_routeOptions.isNotEmpty && _selectedRouteName == null) {
+          _selectedRouteName = _routeOptions.first;
+        }
+
+        _loadingOptions = false;
+      });
+    } catch (e) {
+      setState(() {
+        _optionsError = e.toString();
+        _loadingOptions = false;
+      });
+    }
+  }
+
+  Future<void> _submit() async {
+    final fullName = _fullNameController.text.trim();
     final phone = _phoneController.text.trim();
-    if (phone.isNotEmpty && phone.length != 11) {
+    final busNumber = _busNumberController.text.trim();
+    final routeName = _selectedRouteName?.trim() ?? '';
+
+    if (fullName.isEmpty || busNumber.isEmpty || routeName.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Phone number must be exactly 11 digits'),
-          backgroundColor: Colors.red,
+          content: Text('Please fill all required fields (Name, Phone, Bus Number, Route)'),
+          backgroundColor: _Palette.darkRed,
         ),
       );
       return;
     }
 
-    await widget.onAdd(
-      name,
-      _busIdController.text.trim(),
-      phone,
-      _selectedRoute ?? (_availableRoutes.isNotEmpty ? _availableRoutes.first : 'Route A - Downtown'),
-    );
+    await widget.onAdd(fullName, busNumber, phone, routeName);
   }
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.only(topLeft: Radius.circular(24), topRight: Radius.circular(24)),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: ClipRRect(
+        borderRadius: const BorderRadius.only(
+          topLeft: Radius.circular(24),
+          topRight: Radius.circular(24),
         ),
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2))),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Add New Driver',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.darkNavy),
-            ),
-            const SizedBox(height: 16),
-            _field(_nameController, 'Full Name', Icons.person_outline),
-            _phoneField(_phoneController, 'Phone Number (11 digits max)'),
-            _field(_busIdController, 'Bus Number (e.g. BUS-101)', Icons.directions_bus_outlined),
-            _routeDropdown(),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: _submit,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.accentGreen,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                ),
-                child: const Text('Add Driver', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+          child: Container(
+            decoration: BoxDecoration(
+              color: _Palette.bg2.withOpacity(0.94),
+              border: const Border(
+                top: BorderSide(color: _Palette.glassBorder),
               ),
             ),
-            const SizedBox(height: 8),
-          ],
+            padding: const EdgeInsets.all(24),
+            child: _loadingOptions
+                ? const SizedBox(
+                    height: 220,
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CircularProgressIndicator(color: _Palette.brightRed),
+                          SizedBox(height: 16),
+                          Text(
+                            'Loading routes...',
+                            style: TextStyle(color: _Palette.textSecondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : _optionsError != null
+                ? SizedBox(
+                    height: 220,
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text(
+                            'Failed to load routes.',
+                            style: TextStyle(
+                              color: _Palette.brightRed,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            _optionsError!,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: _Palette.textMuted,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          _RedButton(
+                            label: 'Retry',
+                            onPressed: _loadDropdownOptions,
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.18),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Add New Driver',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: _Palette.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _field(
+                        _fullNameController,
+                        'Full Name',
+                        Icons.person_outline,
+                      ),
+                      _field(
+                        _phoneController,
+                        'Phone Number',
+                        Icons.phone_outlined,
+                      ),
+                      _field(
+                        _busNumberController,
+                        'Bus Number (e.g. BUS-105)',
+                        Icons.directions_bus_outlined,
+                      ),
+                      _dropdownField(
+                        label: 'Route Name',
+                        value: _selectedRouteName,
+                        icon: Icons.alt_route_outlined,
+                        items: _routeOptions,
+                        onChanged: (value) =>
+                            setState(() => _selectedRouteName = value),
+                      ),
+                      const SizedBox(height: 16),
+                      _RedButton(
+                        label: 'Add Driver',
+                        onPressed: _submit,
+                        expand: true,
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                  ),
+          ),
         ),
       ),
     );
@@ -1251,116 +1623,441 @@ class _AddDriverSheetState extends State<_AddDriverSheet> {
   Widget _field(TextEditingController ctrl, String hint, IconData icon) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: TextField(
-        controller: ctrl,
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: TextStyle(fontSize: 13, color: Colors.grey[400]),
-          prefixIcon: Icon(icon, color: Colors.grey[400], size: 18),
-          filled: true,
-          fillColor: const Color(0xFFF8F9FF),
-          contentPadding: const EdgeInsets.symmetric(vertical: 12),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: Colors.grey.shade200),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: Colors.grey.shade200),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: AppColors.accentGreen),
+      child: Container(
+        decoration: BoxDecoration(
+          color: _Palette.inputFill,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _Palette.glassBorder),
+        ),
+        child: TextField(
+          controller: ctrl,
+          style: const TextStyle(color: _Palette.textPrimary, fontSize: 14),
+          cursorColor: _Palette.brightRed,
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: const TextStyle(fontSize: 13, color: _Palette.textMuted),
+            prefixIcon: Icon(icon, color: _Palette.textMuted, size: 18),
+            filled: false,
+            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
           ),
         ),
       ),
     );
   }
 
-  Widget _phoneField(TextEditingController ctrl, String hint) {
+  Widget _dropdownField({
+    required String label,
+    required String? value,
+    required IconData icon,
+    required List<String> items,
+    required void Function(String?) onChanged,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: TextField(
-        controller: ctrl,
-        keyboardType: TextInputType.phone,
-        maxLength: 11,
-        inputFormatters: [
-          FilteringTextInputFormatter.digitsOnly,
-          LengthLimitingTextInputFormatter(11),
-        ],
-        decoration: InputDecoration(
-          hintText: hint,
-          counterText: '',
-          hintStyle: TextStyle(fontSize: 13, color: Colors.grey[400]),
-          prefixIcon: Icon(Icons.phone_outlined, color: Colors.grey[400], size: 18),
-          filled: true,
-          fillColor: const Color(0xFFF8F9FF),
-          contentPadding: const EdgeInsets.symmetric(vertical: 12),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: Colors.grey.shade200),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: Colors.grey.shade200),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: AppColors.accentGreen),
-          ),
+      child: Container(
+        decoration: BoxDecoration(
+          color: _Palette.inputFill,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _Palette.glassBorder),
         ),
-      ),
-    );
-  }
-
-  Widget _routeDropdown() {
-    if (_selectedRoute != null && !_availableRoutes.contains(_selectedRoute)) {
-      _availableRoutes.add(_selectedRoute!);
-    }
-    if (_selectedRoute == null && _availableRoutes.isNotEmpty) {
-      _selectedRoute = _availableRoutes.first;
-    }
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: DropdownButtonFormField<String>(
-        value: _selectedRoute,
-        decoration: InputDecoration(
-          hintText: 'Select System Route',
-          hintStyle: TextStyle(fontSize: 13, color: Colors.grey[400]),
-          prefixIcon: Icon(Icons.alt_route_outlined, color: Colors.grey[400], size: 18),
-          filled: true,
-          fillColor: const Color(0xFFF8F9FF),
-          contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: Colors.grey.shade200),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: Colors.grey.shade200),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: AppColors.accentGreen),
-          ),
-        ),
-        items: _availableRoutes.map((routeName) {
-          return DropdownMenuItem<String>(
-            value: routeName,
-            child: Text(
-              routeName,
-              style: const TextStyle(fontSize: 13, color: AppColors.darkNavy, fontWeight: FontWeight.w500),
+        child: InputDecorator(
+          decoration: InputDecoration(
+            hintText: label,
+            hintStyle: const TextStyle(fontSize: 13, color: _Palette.textMuted),
+            prefixIcon: Icon(icon, color: _Palette.textMuted, size: 18),
+            filled: false,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 4,
             ),
-          );
-        }).toList(),
-        onChanged: (val) {
-          setState(() {
-            _selectedRoute = val;
-          });
-        },
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: value,
+              isExpanded: true,
+              dropdownColor: _Palette.bg2,
+              icon: const Icon(
+                Icons.arrow_drop_down,
+                color: _Palette.textMuted,
+              ),
+              style: const TextStyle(
+                fontSize: 14,
+                color: _Palette.textPrimary,
+              ),
+              items: items
+                  .map(
+                    (item) => DropdownMenuItem(
+                      value: item,
+                      child: Text(
+                        item,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: _Palette.textPrimary,
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
+              onChanged: onChanged,
+            ),
+          ),
+        ),
       ),
     );
   }
 }
 
+// ── EDIT DRIVER BOTTOM SHEET ────────────────────────────────────────────────
+class _EditDriverSheet extends StatefulWidget {
+  final Driver driver;
+  final Future<void> Function(
+    String fullName,
+    String busNumber,
+    String phone,
+    String routeName,
+  ) onEdit;
+
+  const _EditDriverSheet({
+    required this.driver,
+    required this.onEdit,
+  });
+
+  @override
+  State<_EditDriverSheet> createState() => _EditDriverSheetState();
+}
+
+class _EditDriverSheetState extends State<_EditDriverSheet> {
+  late final TextEditingController _fullNameController;
+  late final TextEditingController _phoneController;
+  late final TextEditingController _busNumberController;
+  final AdminService _adminService = AdminService();
+
+  List<String> _routeOptions = [];
+  String? _selectedRouteName;
+
+  bool _loadingOptions = true;
+  String? _optionsError;
+
+  @override
+  void initState() {
+    super.initState();
+    _fullNameController = TextEditingController(text: widget.driver.name);
+    _phoneController = TextEditingController(text: widget.driver.phone);
+    _busNumberController = TextEditingController(
+      text: widget.driver.busId != 'Not assigned' ? widget.driver.busId : '',
+    );
+
+    _loadDropdownOptions();
+  }
+
+  @override
+  void dispose() {
+    _fullNameController.dispose();
+    _phoneController.dispose();
+    _busNumberController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadDropdownOptions() async {
+    setState(() {
+      _loadingOptions = true;
+      _optionsError = null;
+    });
+
+    try {
+      final routes = await _adminService.getRoutes();
+
+      setState(() {
+        _routeOptions = routes
+            .map((e) => e['name']?.toString() ?? '')
+            .where((value) => value.isNotEmpty)
+            .toSet()
+            .toList();
+        _routeOptions.sort();
+
+        if (widget.driver.route.isNotEmpty &&
+            widget.driver.route != 'Not assigned' &&
+            !_routeOptions.contains(widget.driver.route)) {
+          _routeOptions.insert(0, widget.driver.route);
+        }
+
+        _selectedRouteName = widget.driver.route.isNotEmpty &&
+                widget.driver.route != 'Not assigned' &&
+                _routeOptions.contains(widget.driver.route)
+            ? widget.driver.route
+            : (_routeOptions.isNotEmpty ? _routeOptions.first : null);
+
+        _loadingOptions = false;
+      });
+    } catch (e) {
+      setState(() {
+        _optionsError = e.toString();
+        _loadingOptions = false;
+      });
+    }
+  }
+
+  Future<void> _submit() async {
+    final fullName = _fullNameController.text.trim();
+    final phone = _phoneController.text.trim();
+    final busNumber = _busNumberController.text.trim();
+    final routeName = _selectedRouteName?.trim() ?? widget.driver.route;
+
+    if (fullName.isEmpty || busNumber.isEmpty || routeName.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please fill all required fields'),
+          backgroundColor: _Palette.darkRed,
+        ),
+      );
+      return;
+    }
+
+    await widget.onEdit(fullName, busNumber, phone, routeName);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: ClipRRect(
+        borderRadius: const BorderRadius.only(
+          topLeft: Radius.circular(24),
+          topRight: Radius.circular(24),
+        ),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+          child: Container(
+            decoration: BoxDecoration(
+              color: _Palette.bg2.withOpacity(0.94),
+              border: const Border(
+                top: BorderSide(color: _Palette.glassBorder),
+              ),
+            ),
+            padding: const EdgeInsets.all(24),
+            child: _loadingOptions
+                ? const SizedBox(
+                    height: 220,
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CircularProgressIndicator(color: _Palette.brightRed),
+                          SizedBox(height: 16),
+                          Text(
+                            'Loading options...',
+                            style: TextStyle(color: _Palette.textSecondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : _optionsError != null
+                ? SizedBox(
+                    height: 220,
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text(
+                            'Failed to load options.',
+                            style: TextStyle(
+                              color: _Palette.brightRed,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            _optionsError!,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: _Palette.textMuted,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          _RedButton(
+                            label: 'Retry',
+                            onPressed: _loadDropdownOptions,
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Center(
+                          child: Container(
+                            width: 40,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.18),
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Edit Driver',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: _Palette.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        _field(
+                          _fullNameController,
+                          'Full Name',
+                          Icons.person_outline,
+                        ),
+                        _field(
+                          _phoneController,
+                          'Phone Number',
+                          Icons.phone_outlined,
+                        ),
+                        _field(
+                          _busNumberController,
+                          'Bus Number',
+                          Icons.directions_bus_outlined,
+                        ),
+                        _dropdownField(
+                          label: 'Route Name',
+                          value: _selectedRouteName,
+                          icon: Icons.alt_route_outlined,
+                          items: _routeOptions,
+                          onChanged: (value) =>
+                              setState(() => _selectedRouteName = value),
+                        ),
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _GhostButton(
+                                label: 'Cancel',
+                                onPressed: () => Navigator.pop(context),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              flex: 2,
+                              child: _RedButton(
+                                label: 'Save Changes',
+                                onPressed: _submit,
+                                expand: true,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                    ),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _field(TextEditingController ctrl, String hint, IconData icon) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Container(
+        decoration: BoxDecoration(
+          color: _Palette.inputFill,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _Palette.glassBorder),
+        ),
+        child: TextField(
+          controller: ctrl,
+          style: const TextStyle(color: _Palette.textPrimary, fontSize: 14),
+          cursorColor: _Palette.brightRed,
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: const TextStyle(fontSize: 13, color: _Palette.textMuted),
+            prefixIcon: Icon(icon, color: _Palette.textMuted, size: 18),
+            filled: false,
+            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _dropdownField({
+    required String label,
+    required String? value,
+    required IconData icon,
+    required List<String> items,
+    required void Function(String?) onChanged,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Container(
+        decoration: BoxDecoration(
+          color: _Palette.inputFill,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _Palette.glassBorder),
+        ),
+        child: InputDecorator(
+          decoration: InputDecoration(
+            hintText: label,
+            hintStyle: const TextStyle(fontSize: 13, color: _Palette.textMuted),
+            prefixIcon: Icon(icon, color: _Palette.textMuted, size: 18),
+            filled: false,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 4,
+            ),
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: value,
+              isExpanded: true,
+              dropdownColor: _Palette.bg2,
+              icon: const Icon(
+                Icons.arrow_drop_down,
+                color: _Palette.textMuted,
+              ),
+              style: const TextStyle(
+                fontSize: 14,
+                color: _Palette.textPrimary,
+              ),
+              items: items
+                  .map(
+                    (item) => DropdownMenuItem(
+                      value: item,
+                      child: Text(
+                        item,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: _Palette.textPrimary,
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
+              onChanged: onChanged,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

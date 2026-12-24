@@ -1,7 +1,34 @@
 import 'dart:convert';
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
-import 'package:safeway/Constant/Constant_Color.dart';
 import 'package:safeway/services/admin_service.dart';
+
+// ─────────────────────────────────────────────────────────────
+//  SafeWay design system — dark glass + red accent
+//  (same tokens as the login page / dashboards)
+// ─────────────────────────────────────────────────────────────
+class _Palette {
+  static const red = Color(0xFFD32F2F);
+  static const brightRed = Color(0xFFEF4444);
+  static const darkRed = Color(0xFF991B1B);
+  static const burgundy = Color(0xFF65171B);
+
+  static const textPrimary = Color(0xFFF5F5F5);
+  static const textSecondary = Color(0xFFB8B8BC);
+  static const textMuted = Color(0xFF77777D);
+
+  static const glassFill = Color(0x14FFFFFF);
+  static const glassFillSoft = Color(0x08FFFFFF);
+  static const glassBorder = Color(0x2AFFFFFF);
+  static const divider = Color(0x1AFFFFFF);
+
+  static const redGradient = LinearGradient(
+    begin: Alignment.centerLeft,
+    end: Alignment.centerRight,
+    colors: [darkRed, red],
+  );
+}
 
 class RecentActivitiesCard extends StatefulWidget {
   const RecentActivitiesCard({super.key});
@@ -45,221 +72,254 @@ class _RecentActivitiesCardState extends State<RecentActivitiesCard> {
 
   @override
   Widget build(BuildContext context) {
+    final r = BorderRadius.circular(22);
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.cardBg,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.divider.withOpacity(0.6)),
+        borderRadius: r,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+            color: Colors.black.withOpacity(0.35),
+            blurRadius: 22,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
-      child: Column(
-        children: [
-          // Header
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: const BoxDecoration(
-              color: AppColors.darkNavy,
-              borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(20),
-                topRight: Radius.circular(20),
+      child: ClipRRect(
+        borderRadius: r,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: r,
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [_Palette.glassFill, _Palette.glassFillSoft],
               ),
+              border: Border.all(color: _Palette.glassBorder),
             ),
-            child: Row(
+            child: Column(
               children: [
+                // Header
                 Container(
-                  padding: const EdgeInsets.all(6),
+                  padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(Icons.history_rounded, color: Colors.white, size: 18),
-                ),
-                const SizedBox(width: 10),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Recent System Activities',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                    gradient: _Palette.redGradient,
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(22),
+                      topRight: Radius.circular(22),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _Palette.red.withOpacity(0.3),
+                        blurRadius: 14,
+                        offset: const Offset(0, 4),
                       ),
-                      Text(
-                        'Real-time operational events & alerts',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 11,
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.notifications_outlined,
+                          color: Colors.white, size: 18),
+                      const SizedBox(width: 8),
+                      const Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Recent Activities',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            'Latest system events',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const Spacer(),
+                      GestureDetector(
+                        onTap: _loadActivities,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.18),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: Colors.white.withOpacity(0.3),
+                            ),
+                          ),
+                          child: const Text(
+                            'Refresh',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 6),
-                InkWell(
-                  onTap: _loadActivities,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppColors.accentGreen,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Row(
-                      children: [
-                        Icon(Icons.refresh_rounded, color: Colors.white, size: 12),
-                        SizedBox(width: 4),
-                        Text(
-                          'Refresh',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
 
-          // Table Header
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            color: AppColors.inputBg.withOpacity(0.6),
-            child: const Row(
-              children: [
-                Expanded(
-                  flex: 2,
-                  child: Text(
-                    'EVENT TYPE',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textMuted,
-                      letterSpacing: 0.5,
+                // Table header
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
+                  decoration: const BoxDecoration(
+                    color: Colors.black26,
+                    border: Border(
+                      bottom: BorderSide(color: _Palette.divider),
                     ),
                   ),
-                ),
-                Expanded(
-                  flex: 3,
-                  child: Text(
-                    'DETAILS',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textMuted,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  flex: 2,
-                  child: Text(
-                    'BUS ID',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textMuted,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Content List
-          SizedBox(
-            height: 280,
-            child: _isLoading
-                ? const Center(
-                    child: CircularProgressIndicator(color: AppColors.accentGreen, strokeWidth: 2),
-                  )
-                : _errorMessage != null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                _errorMessage!,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  color: Colors.red,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              ElevatedButton(
-                                onPressed: _loadActivities,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.darkNavy,
-                                  foregroundColor: Colors.white,
-                                ),
-                                child: const Text('Try again', style: TextStyle(fontSize: 12)),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
-                : _activities.isEmpty
-                    ? const Center(
+                  child: const Row(
+                    children: [
+                      Expanded(
+                        flex: 2,
                         child: Text(
-                          'No recent activities recorded',
+                          'TYPE',
                           style: TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
+                            fontSize: 10,
+                            letterSpacing: 0.6,
+                            fontWeight: FontWeight.w700,
+                            color: _Palette.textMuted,
                           ),
                         ),
-                      )
-                    : ListView.separated(
-                        padding: EdgeInsets.zero,
-                        itemCount: _activities.length,
-                        separatorBuilder: (context, index) => const Divider(
-                          height: 1,
-                          thickness: 1,
-                          color: AppColors.divider,
-                        ),
-                        itemBuilder: (context, index) {
-                          final item = _activities[index];
-                          final map = item is Map<String, dynamic> ? item : _decodeDynamicToMap(item);
-
-                          final type = (map['type'] ?? map['Type'] ?? 'Activity').toString();
-                          final details = (map['details'] ?? map['Details'] ?? '').toString();
-                          final bus = (map['bus'] ?? map['Bus'] ?? 'N/A').toString();
-                          final iconName = (map['icon'] ?? map['Icon'] ?? '').toString();
-                          final colorHex = (map['color'] ?? map['Color'] ?? '').toString();
-
-                          final rowColor = _hexToColor(colorHex);
-
-                          return _activityRow(
-                            type: type,
-                            details: details,
-                            bus: bus,
-                            color: rowColor,
-                            icon: _iconDataFromName(iconName),
-                          );
-                        },
                       ),
+                      Expanded(
+                        flex: 3,
+                        child: Text(
+                          'DETAILS',
+                          style: TextStyle(
+                            fontSize: 10,
+                            letterSpacing: 0.6,
+                            fontWeight: FontWeight.w700,
+                            color: _Palette.textMuted,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: Text(
+                          'BUS',
+                          style: TextStyle(
+                            fontSize: 10,
+                            letterSpacing: 0.6,
+                            fontWeight: FontWeight.w700,
+                            color: _Palette.textMuted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Body
+                // NOTE: This card is shown inside a SingleChildScrollView in AdminDashboard,
+                // which provides unbounded height constraints. Using Expanded/Column with
+                // non-zero flex inside an unbounded parent will throw:
+                // "RenderFlex children have non-zero flex but incoming height constraints are unbounded".
+                SizedBox(
+                  height: 300,
+                  child: _isLoading
+                      ? const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(16),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: _Palette.brightRed,
+                            ),
+                          ),
+                        )
+                      : _errorMessage != null
+                          ? Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      _errorMessage!,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        color: _Palette.brightRed,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    _RetryButton(onTap: _loadActivities),
+                                  ],
+                                ),
+                              ),
+                            )
+                          : _activities.isEmpty
+                              ? const Center(
+                                  child: Text(
+                                    'No activities found',
+                                    style: TextStyle(
+                                      color: _Palette.textMuted,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                )
+                              : ListView.builder(
+                                  padding: EdgeInsets.zero,
+                                  itemCount: _activities.length,
+                                  itemBuilder: (context, index) {
+                                    final item = _activities[index];
+
+                                    final map = item is Map<String, dynamic>
+                                        ? item
+                                        : _decodeDynamicToMap(item);
+
+                                    final type =
+                                        (map['type'] ?? map['Type'] ?? 'Activity')
+                                            .toString();
+                                    final details = (map['details'] ??
+                                            map['Details'] ??
+                                            '')
+                                        .toString();
+                                    final bus =
+                                        (map['bus'] ?? map['Bus'] ?? '')
+                                            .toString();
+                                    final iconName = (map['icon'] ??
+                                            map['Icon'] ??
+                                            '')
+                                        .toString();
+                                    final colorHex = (map['color'] ??
+                                            map['Color'] ??
+                                            '')
+                                        .toString();
+
+                                    final rowColor = _hexToColor(colorHex);
+
+                                    return _activityRow(
+                                      type: type,
+                                      details: details,
+                                      bus: bus,
+                                      color: rowColor,
+                                      icon: _iconDataFromName(iconName),
+                                    );
+                                  },
+                                ),
+                ),
+              ],
+            ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -268,10 +328,8 @@ class _RecentActivitiesCardState extends State<RecentActivitiesCard> {
     if (item == null) return const {};
     if (item is Map<String, dynamic>) return item;
     if (item is String) {
-      try {
-        final decoded = jsonDecode(item);
-        if (decoded is Map<String, dynamic>) return decoded;
-      } catch (_) {}
+      final decoded = jsonDecode(item);
+      if (decoded is Map<String, dynamic>) return decoded;
     }
     return const {};
   }
@@ -285,7 +343,11 @@ class _RecentActivitiesCardState extends State<RecentActivitiesCard> {
   }) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      color: AppColors.cardBg,
+      decoration: const BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: _Palette.divider),
+        ),
+      ),
       child: Row(
         children: [
           Expanded(
@@ -294,16 +356,14 @@ class _RecentActivitiesCardState extends State<RecentActivitiesCard> {
               children: [
                 Icon(icon, color: color, size: 16),
                 const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    type,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: color,
-                      fontWeight: FontWeight.bold,
-                    ),
+                Text(
+                  type,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: color,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
@@ -313,34 +373,29 @@ class _RecentActivitiesCardState extends State<RecentActivitiesCard> {
             flex: 3,
             child: Text(
               details,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontSize: 12,
-                color: AppColors.textPrimary,
+                color: _Palette.textSecondary,
               ),
             ),
           ),
           Expanded(
             flex: 2,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppColors.inputBg,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppColors.divider),
-                ),
-                child: Text(
-                  bus,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    color: AppColors.darkNavy,
-                    fontWeight: FontWeight.bold,
-                  ),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: _Palette.red.withOpacity(0.14),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: _Palette.red.withOpacity(0.3)),
+              ),
+              child: Text(
+                bus,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 10,
+                  color: _Palette.brightRed,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
@@ -350,9 +405,13 @@ class _RecentActivitiesCardState extends State<RecentActivitiesCard> {
     );
   }
 
+  // Row icon/type colors are driven by the backend ('color' field per
+  // activity) so different event types stay visually distinguishable —
+  // this logic is unchanged, only the fallback tone now matches the
+  // SafeWay red identity instead of green.
   Color _hexToColor(String hexString) {
     if (hexString.isEmpty) {
-      return AppColors.accentGreen;
+      return _Palette.brightRed;
     }
     try {
       final hex = hexString.replaceFirst('#', '');
@@ -362,9 +421,9 @@ class _RecentActivitiesCardState extends State<RecentActivitiesCard> {
       if (hex.length == 8) {
         return Color(int.parse(hex, radix: 16));
       }
-      return AppColors.accentGreen;
+      return _Palette.brightRed;
     } catch (_) {
-      return AppColors.accentGreen;
+      return _Palette.brightRed;
     }
   }
 
@@ -379,11 +438,59 @@ class _RecentActivitiesCardState extends State<RecentActivitiesCard> {
       case 'alt_route':
         return Icons.alt_route_outlined;
       case 'check_circle':
-        return Icons.check_circle_outline;
+        return Icons.check_circle;
       case 'warning':
         return Icons.warning_amber_rounded;
       default:
-        return Icons.info_outline_rounded;
+        return Icons.circle_outlined;
     }
+  }
+}
+
+/// Small red-gradient retry button used in the error state.
+class _RetryButton extends StatelessWidget {
+  final VoidCallback onTap;
+  const _RetryButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: _Palette.redGradient,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: _Palette.red.withOpacity(0.35),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.refresh, size: 16, color: Colors.white),
+                SizedBox(width: 6),
+                Text(
+                  'Try again',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

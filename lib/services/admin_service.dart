@@ -66,14 +66,15 @@ class AdminService {
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as List<dynamic>;
       } else {
-        throw Exception('Failed to load routes (${response.statusCode}): ${response.body}');
+        throw Exception(
+          'Failed to load routes (${response.statusCode}): ${response.body}',
+        );
       }
     } catch (e) {
       print('Error: $e');
       rethrow;
     }
   }
-
 
   // Get stations (full data for ManageRoutes page)
   Future<List<dynamic>> getStations() async {
@@ -87,14 +88,15 @@ class AdminService {
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as List<dynamic>;
       } else {
-        throw Exception('Failed to load stations (${response.statusCode}): ${response.body}');
+        throw Exception(
+          'Failed to load stations (${response.statusCode}): ${response.body}',
+        );
       }
     } catch (e) {
       print('Error: $e');
       rethrow;
     }
   }
-
 
   // Get activities
   Future<List<dynamic>> getActivities() async {
@@ -226,6 +228,53 @@ class AdminService {
     if (response.statusCode != 200) {
       throw Exception(
         'Failed to add student (${response.statusCode}): ${response.body}',
+      );
+    }
+  }
+
+  // Update student (PUT)
+  Future<void> updateStudent({
+    required int id,
+    required String fullName,
+    required String uniqueID,
+    required String busNumber,
+    required String routeName,
+    required String grade,
+    String? subscriptionStatus,
+  }) async {
+    final payload = {
+      'id': id,
+      'fullName': fullName,
+      'uniqueID': uniqueID,
+      'busNumber': busNumber,
+      'routeName': routeName,
+      'grade': grade,
+      'subscriptionStatus': ?subscriptionStatus,
+    };
+
+    final response = await http.put(
+      Uri.parse('$baseUrl/students/$id'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode(payload),
+    );
+
+    if (response.statusCode != 200) {
+      throw Exception(
+        'Failed to update student (${response.statusCode}): ${response.body}',
+      );
+    }
+  }
+
+  // Delete student (DELETE)
+  Future<void> deleteStudent({required int id}) async {
+    final response = await http.delete(
+      Uri.parse('$baseUrl/students/$id'),
+      headers: const {'Content-Type': 'application/json'},
+    );
+
+    if (response.statusCode != 200) {
+      throw Exception(
+        'Failed to delete student (${response.statusCode}): ${response.body}',
       );
     }
   }

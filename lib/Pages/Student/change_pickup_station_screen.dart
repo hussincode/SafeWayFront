@@ -2,14 +2,14 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
-import 'package:safeway/Constant/Constant_Color.dart';
 import 'package:safeway/services/api_config.dart';
 
-// ── Models ──────────────────────────────────────────────────────────────────
 class StationModel {
   final int id;
   final String name;
+
   StationModel({required this.id, required this.name});
+
   factory StationModel.fromJson(Map<String, dynamic> j) =>
       StationModel(id: j['id'], name: j['name']);
 }
@@ -17,12 +17,13 @@ class StationModel {
 class RouteModel {
   final int id;
   final String name;
+
   RouteModel({required this.id, required this.name});
+
   factory RouteModel.fromJson(Map<String, dynamic> j) =>
       RouteModel(id: j['id'], name: j['name']);
 }
 
-// ── Page ─────────────────────────────────────────────────────────────────────
 class ChangePickupStationScreen extends StatefulWidget {
   const ChangePickupStationScreen({super.key});
 
@@ -32,21 +33,25 @@ class ChangePickupStationScreen extends StatefulWidget {
 }
 
 class _ChangePickupStationScreenState extends State<ChangePickupStationScreen> {
-  final _storage = const FlutterSecureStorage();
+  final FlutterSecureStorage _storage = const FlutterSecureStorage();
+
   final TextEditingController _reasonController = TextEditingController();
 
-  // data
   List<StationModel> _stations = [];
   List<RouteModel> _routes = [];
+
   StationModel? _selectedStation;
   RouteModel? _selectedRoute;
+
   DateTime? _selectedDate;
 
-  // ui state
   bool _loadingData = true;
   bool _submitting = false;
+
   String? _errorMessage;
+
   int _userId = 0;
+
   String _currentPickup = 'Imperial Park';
 
   bool get _canSubmit =>
@@ -64,71 +69,83 @@ class _ChangePickupStationScreenState extends State<ChangePickupStationScreen> {
     super.dispose();
   }
 
-  // ── Load userId + stations + routes in parallel ──────────────────────────
   Future<void> _loadData() async {
-    final userIdStr = await _storage.read(key: 'userId') ?? '0';
-    _userId = int.tryParse(userIdStr) ?? 0;
-
     try {
-      final results = await Future.wait([
+      setState(() {
+        _loadingData = true;
+        _errorMessage = null;
+      });
+
+      final userIdString = await _storage.read(key: 'userId');
+
+      _userId = int.tryParse(userIdString ?? '') ?? 0;
+
+      final responses = await Future.wait([
         http.get(Uri.parse('$apiBaseUrl/api/routechangerequests/stations')),
         http.get(Uri.parse('$apiBaseUrl/api/routechangerequests/routes')),
         if (_userId != 0)
           http.get(Uri.parse('$apiBaseUrl/api/auth/student-info/$_userId')),
       ]);
 
-      if (!mounted) return;
+      final stationsResponse = responses[0];
+      final routesResponse = responses[1];
 
-      final stationsRes = results[0];
-      final routesRes = results[1];
+      if (stationsResponse.statusCode == 200) {
+        final data = jsonDecode(stationsResponse.body);
 
-      if (results.length > 2 && results[2].statusCode == 200) {
-        final infoData = jsonDecode(results[2].body);
-        final curStop = infoData['stopName'] ?? '';
-        if (curStop.toString().isNotEmpty) {
-          _currentPickup = curStop.toString();
+        _stations = (data as List)
+            .map((e) => StationModel.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+      }
+
+      if (routesResponse.statusCode == 200) {
+        final data = jsonDecode(routesResponse.body);
+
+        _routes = (data as List)
+            .map((e) => RouteModel.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+      }
+
+      if (_userId != 0 && responses.length > 2) {
+        final infoResponse = responses[2];
+
+        if (infoResponse.statusCode == 200) {
+          final infoData = jsonDecode(infoResponse.body);
+
+          if (infoData['stopName'] != null) {
+            _currentPickup = infoData['stopName'].toString();
+          }
         }
       }
 
-      if (stationsRes.statusCode == 200 && routesRes.statusCode == 200) {
-        final stationsData = jsonDecode(stationsRes.body) as List;
-        final routesData = jsonDecode(routesRes.body) as List;
+      if (mounted) {
         setState(() {
-          _stations = stationsData
-              .map((e) => StationModel.fromJson(e))
-              .toList();
-          _routes = routesData.map((e) => RouteModel.fromJson(e)).toList();
-          _loadingData = false;
-        });
-      } else {
-        setState(() {
-          _errorMessage = 'Failed to load data from server.';
           _loadingData = false;
         });
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = 'Network error. Check your connection.';
           _loadingData = false;
+          _errorMessage = 'Failed to load data. Please try again.';
         });
       }
     }
   }
 
-  // ── Submit ────────────────────────────────────────────────────────────────
   Future<void> _submit() async {
     if (!_canSubmit) return;
-    setState(() {
-      _submitting = true;
-      _errorMessage = null;
-    });
-
-    final routeId =
-        _selectedRoute?.id ?? (_routes.isNotEmpty ? _routes.first.id : 1);
 
     try {
-      final res = await http.post(
+      setState(() {
+        _submitting = true;
+        _errorMessage = null;
+      });
+
+      final routeId =
+          _selectedRoute?.id ?? (_routes.isNotEmpty ? _routes.first.id : null);
+
+      final response = await http.post(
         Uri.parse('$apiBaseUrl/api/routechangerequests'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
@@ -140,293 +157,399 @@ class _ChangePickupStationScreenState extends State<ChangePickupStationScreen> {
         }),
       );
 
-      if (!mounted) return;
+      if (response.statusCode == 200) {
+        if (mounted) {
+          setState(() {
+            _submitting = false;
+          });
 
-      if (res.statusCode == 200) {
-        _showSuccessDialog();
+          _showSuccessDialog();
+        }
       } else {
+        String message = 'Submission failed.';
+
+        try {
+          final data = jsonDecode(response.body);
+
+          if (data['message'] != null) {
+            message = data['message'].toString();
+          }
+        } catch (_) {}
+
+        if (mounted) {
+          setState(() {
+            _submitting = false;
+            _errorMessage = message;
+          });
+        }
+      }
+    } catch (e) {
+      if (mounted) {
         setState(() {
-          _errorMessage =
-              jsonDecode(res.body)['message'] ?? 'Submission failed.';
+          _submitting = false;
+          _errorMessage = 'Something went wrong. Please try again.';
         });
       }
-    } catch (_) {
-      if (mounted) {
-        setState(() => _errorMessage = 'Network error. Please try again.');
-      }
-    } finally {
-      if (mounted) setState(() => _submitting = false);
     }
   }
 
-  // ── Date picker ───────────────────────────────────────────────────────────
   Future<void> _pickDate() async {
+    final now = DateTime.now();
+
     final picked = await showDatePicker(
       context: context,
-      initialDate: DateTime.now().add(const Duration(days: 1)),
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 60)),
-      builder: (ctx, child) => Theme(
-        data: Theme.of(ctx).copyWith(
-          colorScheme: const ColorScheme.light(
-            primary: AppColors.accentGreen,
-            onPrimary: Colors.white,
-            onSurface: AppColors.textPrimary,
+      initialDate: _selectedDate ?? now,
+      firstDate: now,
+      lastDate: DateTime(now.year + 1, now.month, now.day),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.dark(
+              primary: Color(0xFFD32F2F),
+              onPrimary: Colors.white,
+              surface: Color(0xFF18181B),
+              onSurface: Colors.white,
+            ),
           ),
-        ),
-        child: child!,
-      ),
+          child: child!,
+        );
+      },
     );
-    if (picked != null) setState(() => _selectedDate = picked);
+
+    if (picked != null) {
+      setState(() {
+        _selectedDate = picked;
+      });
+    }
   }
 
-  // ── Success dialog ────────────────────────────────────────────────────────
   void _showSuccessDialog() {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        backgroundColor: Colors.white,
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: const BoxDecoration(
-                color: AppColors.badgeBg,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.check_circle_rounded,
-                color: AppColors.accentGreen,
-                size: 40,
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Request Submitted!',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Your request to change pickup station to "${_selectedStation!.name}" '
-              'effective ${_selectedDate!.day}/${_selectedDate!.month}/${_selectedDate!.year} '
-              'has been submitted for approval.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.textSecondary,
-                height: 1.5,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () {
-                Navigator.of(context).pop(); // close dialog
-                Navigator.of(context).pop(); // back to dashboard
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.accentGreen,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+      builder: (context) {
+        return Dialog(
+          backgroundColor: const Color(0xFF18181B),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 70,
+                  height: 70,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFFD32F2F).withOpacity(0.12),
+                    border: Border.all(
+                      color: const Color(0xFFD32F2F).withOpacity(0.35),
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.check_rounded,
+                    color: Color(0xFFEF4444),
+                    size: 38,
+                  ),
                 ),
-              ),
-              child: const Text(
-                'Done',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-              ),
+
+                const SizedBox(height: 22),
+
+                const Text(
+                  'Request Submitted!',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+
+                const SizedBox(height: 10),
+
+                const Text(
+                  'Your pickup station change request has been submitted successfully.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Color(0xFFB8B8BC),
+                    fontSize: 14,
+                    height: 1.5,
+                  ),
+                ),
+
+                const SizedBox(height: 25),
+
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      Navigator.pop(context);
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFD32F2F),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    child: const Text(
+                      'Done',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
-  // ── Build ─────────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F6),
+      backgroundColor: const Color(0xFF070708),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildTopHeader(),
-              const SizedBox(height: 24),
-              _buildFormCard(),
-              const SizedBox(height: 24),
-              _buildSubmitButton(),
-            ],
-          ),
-        ),
+        child: _loadingData
+            ? const Center(
+                child: CircularProgressIndicator(color: Color(0xFFD32F2F)),
+              )
+            : RefreshIndicator(
+                color: const Color(0xFFD32F2F),
+                backgroundColor: const Color(0xFF18181B),
+                onRefresh: _loadData,
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 35),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildTopHeader(),
+
+                      const SizedBox(height: 30),
+
+                      _buildPageIntro(),
+
+                      const SizedBox(height: 24),
+
+                      _buildCurrentPickup(),
+
+                      const SizedBox(height: 14),
+
+                      _buildFormCard(),
+
+                      if (_errorMessage != null) ...[
+                        const SizedBox(height: 16),
+                        _buildErrorBanner(),
+                      ],
+
+                      const SizedBox(height: 24),
+
+                      _buildSubmitButton(),
+                    ],
+                  ),
+                ),
+              ),
       ),
     );
   }
 
-  // ── Header Widget ────────────────────────────────────────────────────────
   Widget _buildTopHeader() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
       children: [
         GestureDetector(
-          onTap: () => Navigator.of(context).pop(),
+          onTap: () => Navigator.pop(context),
           child: Container(
             width: 44,
             height: 44,
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
+            decoration: BoxDecoration(
+              color: const Color(0xFF101012),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.white.withOpacity(0.07)),
             ),
             child: const Icon(
-              Icons.arrow_back,
-              color: AppColors.darkNavy,
-              size: 20,
+              Icons.arrow_back_rounded,
+              color: Colors.white,
+              size: 21,
             ),
           ),
         ),
-        const SizedBox(height: 18),
-        const Text(
-          'STUDENT REQUEST',
-          style: TextStyle(
-            fontSize: 11,
-            letterSpacing: 1.1,
-            fontWeight: FontWeight.w700,
-            color: AppColors.accentGreen,
-          ),
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          'Change pickup station',
-          style: TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Choose the option that works best for your school day.',
-          style: TextStyle(
-            fontSize: 14,
-            color: AppColors.textSecondary,
-            height: 1.4,
+
+        const SizedBox(width: 14),
+
+        const Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'STUDENT REQUEST',
+                style: TextStyle(
+                  color: Color(0xFFEF4444),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.4,
+                ),
+              ),
+              SizedBox(height: 4),
+              Text(
+                'Change pickup station',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
           ),
         ),
       ],
     );
   }
 
-  // ── Form Card Widget ─────────────────────────────────────────────────────
-  Widget _buildFormCard() {
+  Widget _buildPageIntro() {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(
-          0xFFFAF7F2,
-        ), // Soft warm off-white container matching screenshot
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: _loadingData
-          ? const Padding(
-              padding: EdgeInsets.symmetric(vertical: 40),
-              child: Column(
-                children: [
-                  CircularProgressIndicator(color: AppColors.accentGreen),
-                  SizedBox(height: 16),
-                  Text(
-                    'Loading options...',
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
-              ),
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildSectionLabel('CURRENT PICKUP'),
-                const SizedBox(height: 8),
-                _buildCurrentPickupBadge(),
-                const SizedBox(height: 20),
-                _buildSectionLabel('AVAILABLE OPTIONS'),
-                const SizedBox(height: 8),
-                _buildDropdown<StationModel>(
-                  hint: 'Select Station',
-                  value: _selectedStation,
-                  items: _stations,
-                  itemLabel: (s) => s.name,
-                  onChanged: (val) => setState(() => _selectedStation = val),
-                ),
-                const SizedBox(height: 20),
-                _buildSectionLabel('Effective Date'),
-                const SizedBox(height: 8),
-                _buildDateField(),
-                const SizedBox(height: 20),
-                _buildSectionLabel('REASON (OPTIONAL)'),
-                const SizedBox(height: 8),
-                _buildReasonField(),
-                if (_errorMessage != null) ...[
-                  const SizedBox(height: 16),
-                  _buildErrorBanner(),
-                ],
-              ],
-            ),
-    );
-  }
-
-  // ── UI Components ────────────────────────────────────────────────────────
-  Widget _buildSectionLabel(String label) {
-    return Text(
-      label,
-      style: const TextStyle(
-        fontSize: 11,
-        letterSpacing: 0.8,
-        fontWeight: FontWeight.w700,
-        color: AppColors.textSecondary,
-      ),
-    );
-  }
-
-  Widget _buildCurrentPickupBadge() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      decoration: BoxDecoration(
-        color: const Color(0xFFE8EFEC),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(22),
+        gradient: LinearGradient(
+          colors: [
+            const Color(0xFF65171B).withOpacity(0.30),
+            const Color(0xFF101012).withOpacity(0.95),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        border: Border.all(color: const Color(0xFFD32F2F).withOpacity(0.18)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFD32F2F).withOpacity(0.08),
+            blurRadius: 25,
+            spreadRadius: 1,
+          ),
+        ],
       ),
       child: Row(
         children: [
-          const Icon(
-            Icons.location_on_outlined,
-            color: AppColors.accentGreen,
-            size: 20,
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: const Color(0xFFD32F2F).withOpacity(0.14),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: const Icon(
+              Icons.edit_location_alt_rounded,
+              color: Color(0xFFEF4444),
+              size: 27,
+            ),
           ),
-          const SizedBox(width: 10),
+
+          const SizedBox(width: 15),
+
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Update your pickup',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(height: 5),
+                Text(
+                  'Choose a new station and the date when the change should take effect.',
+                  style: TextStyle(
+                    color: Color(0xFFB8B8BC),
+                    fontSize: 12.5,
+                    height: 1.45,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCurrentPickup() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: const Color(0xFF101012),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withOpacity(0.06)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.05),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Icon(
+              Icons.location_on_outlined,
+              color: Color(0xFFB8B8BC),
+              size: 23,
+            ),
+          ),
+
+          const SizedBox(width: 14),
+
           Expanded(
-            child: Text(
-              _currentPickup,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'CURRENT PICKUP',
+                  style: TextStyle(
+                    color: Color(0xFF77777D),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.1,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  _currentPickup,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF59E0B).withOpacity(0.10),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Text(
+              'CURRENT',
+              style: TextStyle(
+                color: Color.fromARGB(255, 245, 229, 11),
+                fontSize: 9,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.7,
               ),
             ),
           ),
@@ -435,46 +558,123 @@ class _ChangePickupStationScreenState extends State<ChangePickupStationScreen> {
     );
   }
 
-  Widget _buildDropdown<T>({
-    required String hint,
-    required T? value,
-    required List<T> items,
-    required String Function(T) itemLabel,
-    required ValueChanged<T?> onChanged,
-  }) {
+  Widget _buildFormCard() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        color: const Color(0xFF101012),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: Colors.white.withOpacity(0.06)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.20),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<T>(
-          value: value,
-          isExpanded: true,
-          hint: Text(
-            hint,
-            style: const TextStyle(fontSize: 14.5, color: AppColors.textMuted),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'NEW PICKUP DETAILS',
+            style: TextStyle(
+              color: Color(0xFF77777D),
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.2,
+            ),
           ),
-          icon: const Icon(
-            Icons.keyboard_arrow_down_rounded,
-            color: AppColors.textPrimary,
-          ),
+
+          const SizedBox(height: 18),
+
+          _buildFieldLabel('Pickup station', Icons.location_on_outlined),
+
+          const SizedBox(height: 8),
+
+          _buildDropdown(),
+
+          const SizedBox(height: 20),
+
+          _buildFieldLabel('Effective date', Icons.calendar_today_outlined),
+
+          const SizedBox(height: 8),
+
+          _buildDateField(),
+
+          const SizedBox(height: 20),
+
+          _buildFieldLabel('Reason', Icons.notes_rounded),
+
+          const SizedBox(height: 8),
+
+          _buildReasonField(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFieldLabel(String text, IconData icon) {
+    return Row(
+      children: [
+        Icon(icon, size: 15, color: const Color(0xFFEF4444)),
+        const SizedBox(width: 7),
+        Text(
+          text,
           style: const TextStyle(
-            fontSize: 14.5,
+            color: Color(0xFFE5E5E7),
+            fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
           ),
-          items: items
-              .map(
-                (item) => DropdownMenuItem<T>(
-                  value: item,
-                  child: Text(itemLabel(item)),
-                ),
-              )
-              .toList(),
-          onChanged: onChanged,
         ),
+      ],
+    );
+  }
+
+  Widget _buildDropdown() {
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFF18181B),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: Colors.white.withOpacity(0.07)),
+      ),
+      child: DropdownButtonFormField<StationModel>(
+        initialValue: _selectedStation,
+        dropdownColor: const Color(0xFF18181B),
+        icon: const Icon(
+          Icons.keyboard_arrow_down_rounded,
+          color: Color(0xFF77777D),
+        ),
+        decoration: const InputDecoration(
+          prefixIcon: Icon(
+            Icons.place_outlined,
+            color: Color(0xFF77777D),
+            size: 21,
+          ),
+          border: InputBorder.none,
+          contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+        ),
+        hint: const Text(
+          'Select pickup station',
+          style: TextStyle(color: Color(0xFF77777D), fontSize: 13),
+        ),
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+        ),
+        items: _stations.map((station) {
+          return DropdownMenuItem<StationModel>(
+            value: station,
+            child: Text(station.name),
+          );
+        }).toList(),
+        onChanged: (value) {
+          setState(() {
+            _selectedStation = value;
+          });
+        },
       ),
     );
   }
@@ -484,65 +684,112 @@ class _ChangePickupStationScreenState extends State<ChangePickupStationScreen> {
       onTap: _pickDate,
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          color: const Color(0xFF18181B),
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: Colors.white.withOpacity(0.07)),
         ),
-        child: Text(
-          _selectedDate == null
-              ? 'Pick up Date'
-              : '${_selectedDate!.day}/${_selectedDate!.month}/${_selectedDate!.year}',
-          style: TextStyle(
-            fontSize: 14.5,
-            fontWeight: _selectedDate == null
-                ? FontWeight.normal
-                : FontWeight.w600,
-            color: _selectedDate == null
-                ? AppColors.textMuted
-                : AppColors.textPrimary,
-          ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.calendar_month_outlined,
+              color: Color(0xFF77777D),
+              size: 21,
+            ),
+
+            const SizedBox(width: 12),
+
+            Expanded(
+              child: Text(
+                _selectedDate == null
+                    ? 'Select effective date'
+                    : '${_selectedDate!.day.toString().padLeft(2, '0')}/'
+                          '${_selectedDate!.month.toString().padLeft(2, '0')}/'
+                          '${_selectedDate!.year}',
+                style: TextStyle(
+                  color: _selectedDate == null
+                      ? const Color(0xFF77777D)
+                      : Colors.white,
+                  fontSize: 13,
+                  fontWeight: _selectedDate == null
+                      ? FontWeight.w400
+                      : FontWeight.w500,
+                ),
+              ),
+            ),
+
+            const Icon(
+              Icons.arrow_forward_ios_rounded,
+              color: Color(0xFF55555A),
+              size: 14,
+            ),
+          ],
         ),
       ),
     );
   }
 
   Widget _buildReasonField() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: TextField(
-        controller: _reasonController,
-        maxLines: 3,
-        style: const TextStyle(fontSize: 14.5, color: AppColors.textPrimary),
-        decoration: const InputDecoration(
-          hintText: 'Tell us a little more...',
-          hintStyle: TextStyle(fontSize: 14.5, color: AppColors.textMuted),
-          border: InputBorder.none,
-          isDense: true,
+    return TextField(
+      controller: _reasonController,
+      maxLines: 4,
+      style: const TextStyle(color: Colors.white, fontSize: 13),
+      cursorColor: const Color(0xFFEF4444),
+      decoration: InputDecoration(
+        hintText: 'Tell us why you need to change your pickup station...',
+        hintStyle: const TextStyle(
+          color: Color(0xFF5F5F65),
+          fontSize: 12.5,
+          height: 1.4,
         ),
+        filled: true,
+        fillColor: const Color(0xFF18181B),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: BorderSide(color: Colors.white.withOpacity(0.07)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: BorderSide(color: Colors.white.withOpacity(0.07)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: Color(0xFFD32F2F), width: 1.2),
+        ),
+        contentPadding: const EdgeInsets.all(15),
       ),
     );
   }
 
   Widget _buildErrorBanner() {
     return Container(
-      padding: const EdgeInsets.all(12),
+      width: double.infinity,
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: const Color(0xFFFEE2E2),
-        borderRadius: BorderRadius.circular(12),
+        color: const Color(0xFF991B1B).withOpacity(0.12),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: const Color(0xFFEF4444).withOpacity(0.20)),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.error_outline, color: Colors.red, size: 18),
-          const SizedBox(width: 8),
+          const Icon(
+            Icons.error_outline_rounded,
+            color: Color(0xFFEF4444),
+            size: 20,
+          ),
+
+          const SizedBox(width: 10),
+
           Expanded(
             child: Text(
               _errorMessage!,
-              style: const TextStyle(fontSize: 12.5, color: Colors.red),
+              style: const TextStyle(
+                color: Color(0xFFFCA5A5),
+                fontSize: 12.5,
+                height: 1.4,
+              ),
             ),
           ),
         ],
@@ -553,36 +800,37 @@ class _ChangePickupStationScreenState extends State<ChangePickupStationScreen> {
   Widget _buildSubmitButton() {
     return SizedBox(
       width: double.infinity,
+      height: 56,
       child: ElevatedButton(
         onPressed: _canSubmit ? _submit : null,
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.darkNavy,
-          disabledBackgroundColor: AppColors.darkNavy.withOpacity(0.4),
+          backgroundColor: const Color(0xFFD32F2F),
+          disabledBackgroundColor: const Color(0xFF2A2A2D),
           foregroundColor: Colors.white,
+          disabledForegroundColor: const Color(0xFF66666B),
           elevation: 0,
-          padding: const EdgeInsets.symmetric(vertical: 18),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(17),
           ),
         ),
         child: _submitting
             ? const SizedBox(
-                width: 20,
-                height: 20,
+                width: 22,
+                height: 22,
                 child: CircularProgressIndicator(
-                  strokeWidth: 2,
+                  strokeWidth: 2.3,
                   color: Colors.white,
                 ),
               )
-            : const Row(
+            : Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    'Submit request',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                  const Icon(Icons.send_rounded, size: 19),
+                  const SizedBox(width: 9),
+                  const Text(
+                    'Submit Request',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                   ),
-                  SizedBox(width: 8),
-                  Icon(Icons.arrow_forward_rounded, size: 18),
                 ],
               ),
       ),
